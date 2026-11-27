@@ -42,18 +42,6 @@ def bezier(inicio, c1, c2, fim, passos=60):
     return pontos
 
 
-def pontos_elipse(cx, cy, rx, ry, ruido=0.04):
-    """Elipse com raio irregular e que não fecha perfeitamente."""
-    pontos = []
-    inicio = random.uniform(0, math.tau)
-    passos = 48
-    for i in range(passos + 8):  # passa um pouco do ponto de partida
-        ang = inicio + math.tau * i / passos
-        r = 1 + random.uniform(-ruido, ruido)
-        pontos.append((cx + math.cos(ang) * rx * r, cy + math.sin(ang) * ry * r))
-    return suavizar(pontos, 1)
-
-
 class Tela:
     def __init__(self, fundo="#fbf8f1"):
         self.tamanho = TAMANHO * ESCALA
@@ -124,7 +112,6 @@ def executar_desenho(plano):
     for el in elementos:
         forma = el.get("forma")
         cor = validar_cor(el.get("cor"))
-        fill = validar_cor(el.get("preenchimento"), obrigatoria=False)
         esp = espessura_de(el)
 
         if forma == "traco":
@@ -140,46 +127,6 @@ def executar_desenho(plano):
                 ponto(el["controle2"]), ponto(el["fim"]),
             )
             tela.pincelada(tremer(pts, 0.8), cor, esp)
-
-        elif forma == "linha":
-            a, b = ponto(el["inicio"]), ponto(el["fim"])
-            meio = ((a[0] + b[0]) / 2 + random.uniform(-3, 3),
-                    (a[1] + b[1]) / 2 + random.uniform(-3, 3))
-            tela.pincelada(suavizar([a, meio, b], 4), cor, esp)
-
-        elif forma == "circulo":
-            cx, cy = ponto(el["centro"])
-            raio = coordenada(el["raio"])
-            pts = pontos_elipse(cx, cy, raio, raio)
-            if fill:
-                tela.preencher(pts, fill)
-            tela.pincelada(pts, cor, esp)
-
-        elif forma == "elipse":
-            cx, cy = ponto(el["centro"])
-            pts = pontos_elipse(cx, cy, coordenada(el["rx"]), coordenada(el["ry"]))
-            if fill:
-                tela.preencher(pts, fill)
-            tela.pincelada(pts, cor, esp)
-
-        elif forma in ("retangulo", "poligono"):
-            if forma == "retangulo":
-                x, y = ponto(el["posicao"])
-                w, h = coordenada(el["largura"]), coordenada(el["altura"])
-                cantos = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
-            else:
-                cantos = [ponto(p) for p in el["pontos"]]
-                if len(cantos) < 3:
-                    raise ValueError("Polígono inválido.")
-
-            if fill:
-                tela.preencher(cantos, fill)
-
-            for a, b in zip(cantos, cantos[1:] + cantos[:1]):
-                meio = ((a[0] + b[0]) / 2 + random.uniform(-2, 2),
-                        (a[1] + b[1]) / 2 + random.uniform(-2, 2))
-                lado = suavizar([a, meio, b], 3)
-                tela.pincelada(tremer(lado, 0.8), cor, esp)
 
         else:
             print(f"Forma desconhecida ignorada: {forma}")

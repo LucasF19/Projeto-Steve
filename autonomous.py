@@ -13,12 +13,12 @@ def iniciar_steve():
     print("=" * 40)
 
     print("\nSteve está acordado.")
+    
+    ciclo = 1;
 
     while True:
         try:
-            ciclo = ultimo_id() + 1
-
-            print(f"\n--- DIA {ciclo} ---")
+            print(f"\n--- CICLO {ciclo} ---")
 
             decisao = decidir()
 
@@ -55,12 +55,18 @@ def iniciar_steve():
                 print("\nReflexão sobre uma lembrança:")
                 print(resultado)
 
+
+            elif decisao["tipo"] == "ler":
+                print("\nLeitura:")
+                print(resultado)
+                
             else:
                 print("\nResultado:")
                 print(resultado)
 
                 salvar_memoria("acao", resultado)
 
+            ciclo += 1
             time.sleep(10)
 
         except KeyboardInterrupt:
