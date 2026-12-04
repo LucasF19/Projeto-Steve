@@ -1,0 +1,5 @@
+requests
+python-dotenv
+tavily-python
+pillow
+pygame-ce

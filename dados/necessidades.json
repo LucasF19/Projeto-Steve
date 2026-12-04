@@ -1,0 +1,32 @@
+{
+ "valores": {
+  "energia": 47.19329155153698,
+  "curiosidade": 8.688429609537124,
+  "criatividade": 70.80670844846301,
+  "reflexao": 30.68402506907782,
+  "novidade": 0.0
+ },
+ "historico": [
+  {
+   "tipo": "pesquisar",
+   "consulta": "como a arquitetura influencia a vida das pessoas",
+   "quando": "2026-12-04T16:22"
+  },
+  {
+   "tipo": "procurar_livro",
+   "consulta": "livros sobre arquitetura e psicologia espacial",
+   "quando": "2026-12-04T16:28"
+  },
+  {
+   "tipo": "ler",
+   "consulta": "Garden Cities of To-Morrow — Sir Ebenezer Howard",
+   "quando": "2026-12-04T16:36"
+  },
+  {
+   "tipo": "refletir",
+   "consulta": "",
+   "quando": "2026-12-04T16:43"
+  }
+ ],
+ "atualizado": 1796413387.7498446
+}

@@ -1,0 +1,49 @@
+GIMP Palette
+Name: Steve House
+Columns: 8
+#
+ 16  20  31	ink #10141f
+ 46  51  71	night #2e3347
+ 74  82 114	slate #4a5272
+124 134 168	dusk #7c86a8
+184 192 216	mist #b8c0d8
+255 255 255	white #ffffff
+201 204 214	grey #c9ccd6
+ 59  42  36	w0 #3b2a24
+ 92  61  46	w1 #5c3d2e
+138  90  60	w2 #8a5a3c
+185 131  85	w3 #b98355
+223 178 127	w4 #dfb27f
+122  59  77	r0 #7a3b4d
+184  92 110	r1 #b85c6e
+232 160 168	r2 #e8a0a8
+ 31  74  58	g0 #1f4a3a
+ 47 122  82	g1 #2f7a52
+111 184 106	g2 #6fb86a
+ 30  58  95	b0 #1e3a5f
+ 63 167 255	b1 #3fa7ff
+159 232 255	b2 #9fe8ff
+255 179  71	l0 #ffb347
+255 226 160	l1 #ffe2a0
+124 134 168	wp #7c86a8
+131 141 174	wp_stripe #838dae
+160 169 200	wp_dot #a0a9c8
+102 112 154	wp_s #66709a
+111 121 157	wp_s2 #6f799d
+ 38  42  59	brick #262a3b
+242 198 160	skin #f2c6a0
+217 154 116	skin_s #d99a74
+ 43  33  24	hair #2b2118
+ 74  58  44	hair_h #4a3a2c
+ 47 158 158	shirt #2f9e9e
+ 31 107 115	shirt_s #1f6b73
+ 46  51  71	pants #2e3347
+ 16  20  31	shoe #10141f
+143 208 255	sky0 #8fd0ff
+201 236 255	sky1 #c9ecff
+242 163 107	skyd0 #f2a36b
+122  90 138	skyd1 #7a5a8a
+ 11  16  48	skyn0 #0b1030
+ 27  35  82	skyn1 #1b2352
+232 220 200	paper #e8dcc8
+192 138  82	cardboard #c08a52

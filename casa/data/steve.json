@@ -1,0 +1,134 @@
+{
+ "id": "steve",
+ "sheet": "characters/steve/steve_sheet.png",
+ "cell": [
+  32,
+  32
+ ],
+ "anchor": [
+  16,
+  28
+ ],
+ "speed_px_per_s": 56,
+ "feet_collision": {
+  "w": 12,
+  "h": 6
+ },
+ "shadow": null,
+ "animations": {
+  "walk_down": {
+   "row": 0,
+   "frames": 6,
+   "fps": 10,
+   "loop": true
+  },
+  "walk_up": {
+   "row": 1,
+   "frames": 6,
+   "fps": 10,
+   "loop": true
+  },
+  "walk_left": {
+   "row": 2,
+   "frames": 6,
+   "fps": 10,
+   "loop": true
+  },
+  "walk_right": {
+   "row": 3,
+   "frames": 6,
+   "fps": 10,
+   "loop": true
+  },
+  "idle_down": {
+   "row": 4,
+   "frames": 2,
+   "fps": 2,
+   "loop": true
+  },
+  "idle_up": {
+   "row": 5,
+   "frames": 2,
+   "fps": 2,
+   "loop": true
+  },
+  "idle_left": {
+   "row": 6,
+   "frames": 2,
+   "fps": 2,
+   "loop": true
+  },
+  "idle_right": {
+   "row": 7,
+   "frames": 2,
+   "fps": 2,
+   "loop": true
+  },
+  "interact_down": {
+   "row": 8,
+   "frames": 3,
+   "fps": 6,
+   "loop": false
+  },
+  "interact_up": {
+   "row": 9,
+   "frames": 3,
+   "fps": 6,
+   "loop": false
+  },
+  "interact_left": {
+   "row": 10,
+   "frames": 3,
+   "fps": 6,
+   "loop": false
+  },
+  "interact_right": {
+   "row": 11,
+   "frames": 3,
+   "fps": 6,
+   "loop": false
+  },
+  "sit_up": {
+   "row": 12,
+   "frames": 2,
+   "fps": 2,
+   "loop": true
+  },
+  "use_computer": {
+   "row": 13,
+   "frames": 4,
+   "fps": 6,
+   "loop": true
+  },
+  "sit_down": {
+   "row": 14,
+   "frames": 2,
+   "fps": 1.5,
+   "loop": true
+  },
+  "read_down": {
+   "row": 15,
+   "frames": 2,
+   "fps": 1,
+   "loop": true
+  },
+  "paint_up": {
+   "row": 16,
+   "frames": 4,
+   "fps": 5,
+   "loop": true
+  }
+ },
+ "sleep": {
+  "sheet": "characters/steve/steve_sleep.png",
+  "cell": [
+   32,
+   32
+  ],
+  "frames": 3,
+  "fps": 1.5,
+  "loop": true,
+  "fx": "fx_zzz"
+ },
+ "notes": "Personagem: pato (gerado de characters/steve/pato_todas_direcoes.png). Células 32x32, âncora nos pés."
+}

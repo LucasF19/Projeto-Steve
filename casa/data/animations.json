@@ -1,0 +1,184 @@
+{
+ "schema": "steve_world/animations@1",
+ "animations": {
+  "computer_start": {
+   "sheet": "spritesheets/computer.png",
+   "frame_size": [
+    32,
+    24
+   ],
+   "frames": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "fps": 4,
+   "loop": false
+  },
+  "computer_shutdown": {
+   "sheet": "spritesheets/computer.png",
+   "frame_size": [
+    32,
+    24
+   ],
+   "frames": [
+    3,
+    2,
+    1,
+    0
+   ],
+   "fps": 6,
+   "loop": false
+  },
+  "monitor_idle": {
+   "sheet": "spritesheets/computer.png",
+   "frame_size": [
+    32,
+    24
+   ],
+   "frames": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "fps": 3,
+   "loop": true
+  },
+  "door_open": {
+   "sheet": "spritesheets/door.png",
+   "frame_size": [
+    32,
+    16
+   ],
+   "frames": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "fps": 8,
+   "loop": false
+  },
+  "door_close": {
+   "sheet": "spritesheets/door.png",
+   "frame_size": [
+    32,
+    16
+   ],
+   "frames": [
+    3,
+    2,
+    1,
+    0
+   ],
+   "fps": 8,
+   "loop": false
+  },
+  "plant_sway": {
+   "sheet": "animations/plant_sway.png",
+   "frame_size": [
+    16,
+    24
+   ],
+   "frames": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "fps": 3,
+   "loop": true
+  },
+  "cup_steam": {
+   "sheet": "animations/cup_steam.png",
+   "frame_size": [
+    6,
+    8
+   ],
+   "frames": [
+    0,
+    1,
+    2
+   ],
+   "fps": 3,
+   "loop": true
+  },
+  "fx_zzz": {
+   "sheet": "animations/fx_zzz.png",
+   "frame_size": [
+    16,
+    16
+   ],
+   "frames": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "fps": 2,
+   "loop": true
+  },
+  "fx_interact": {
+   "sheet": "animations/fx_interact.png",
+   "frame_size": [
+    16,
+    16
+   ],
+   "frames": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "fps": 10,
+   "loop": false
+  },
+  "window_scenery_day": {
+   "sheet": "animations/window_scenery_day.png",
+   "frame_size": [
+    44,
+    22
+   ],
+   "frames": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "fps": 2,
+   "loop": true
+  },
+  "window_scenery_dusk": {
+   "sheet": "animations/window_scenery_dusk.png",
+   "frame_size": [
+    44,
+    22
+   ],
+   "frames": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "fps": 2,
+   "loop": true
+  },
+  "window_scenery_night": {
+   "sheet": "animations/window_scenery_night.png",
+   "frame_size": [
+    44,
+    22
+   ],
+   "frames": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "fps": 2,
+   "loop": true
+  }
+ }
+}

@@ -1,0 +1,1063 @@
+{
+ "schema": "steve_world/objects@1",
+ "coordinate_space": "pixels do cenário, origem no canto superior esquerdo; collision e hitbox são RELATIVOS à position do objeto",
+ "objects": [
+  {
+   "id": "rug_center",
+   "name": "Tapete",
+   "type": "furniture",
+   "render_layer": "floor_decor",
+   "editor_layer": "Moveis",
+   "sprite": {
+    "file": "furniture/rug_center.png",
+    "frame_size": [
+     64,
+     48
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 96,
+    "y": 120
+   },
+   "sort_y": 0,
+   "collision": null,
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default"
+  },
+  {
+   "id": "desk",
+   "name": "Mesa de trabalho",
+   "type": "furniture",
+   "render_layer": "sorted",
+   "editor_layer": "Moveis",
+   "sprite": {
+    "file": "furniture/desk.png",
+    "frame_size": [
+     48,
+     28
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 48,
+    "y": 44
+   },
+   "sort_y": 72,
+   "collision": {
+    "x": 0,
+    "y": 4,
+    "w": 48,
+    "h": 24
+   },
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default",
+   "shadow": true
+  },
+  {
+   "id": "chair_seat",
+   "name": "Cadeira (assento)",
+   "type": "furniture",
+   "render_layer": "floor_decor",
+   "editor_layer": "Moveis",
+   "sprite": {
+    "file": "furniture/chair_seat.png",
+    "frame_size": [
+     16,
+     12
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 64,
+    "y": 66
+   },
+   "sort_y": 1,
+   "collision": null,
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default"
+  },
+  {
+   "id": "chair_back",
+   "name": "Cadeira (encosto)",
+   "type": "furniture",
+   "render_layer": "sorted",
+   "editor_layer": "Moveis",
+   "sprite": {
+    "file": "furniture/chair_back.png",
+    "frame_size": [
+     16,
+     10
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 64,
+    "y": 74
+   },
+   "sort_y": 84,
+   "collision": {
+    "x": 2,
+    "y": 2,
+    "w": 12,
+    "h": 6
+   },
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default",
+   "overlay_when_seated": true
+  },
+  {
+   "id": "cabinet",
+   "name": "Armário baixo",
+   "type": "furniture",
+   "render_layer": "sorted",
+   "editor_layer": "Moveis",
+   "sprite": {
+    "file": "furniture/cabinet.png",
+    "frame_size": [
+     32,
+     32
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 18,
+    "y": 160
+   },
+   "sort_y": 192,
+   "collision": {
+    "x": 0,
+    "y": 12,
+    "w": 32,
+    "h": 20
+   },
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default",
+   "shadow": true
+  },
+  {
+   "id": "wall_picture",
+   "name": "Quadro de paisagem",
+   "type": "decor",
+   "render_layer": "wall_mounted",
+   "editor_layer": "Decorativos",
+   "sprite": {
+    "file": "furniture/wall_picture.png",
+    "frame_size": [
+     16,
+     16
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 24,
+    "y": 10
+   },
+   "sort_y": 0,
+   "collision": null,
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default"
+  },
+  {
+   "id": "cabinet_vase",
+   "name": "Vaso com flor",
+   "type": "decor",
+   "render_layer": "sorted",
+   "editor_layer": "Decorativos",
+   "sprite": {
+    "file": "furniture/vase.png",
+    "frame_size": [
+     8,
+     12
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 24,
+    "y": 155
+   },
+   "sort_y": 193,
+   "collision": null,
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default"
+  },
+  {
+   "id": "cabinet_books",
+   "name": "Pilha de livros (armário)",
+   "type": "decor",
+   "render_layer": "sorted",
+   "editor_layer": "Decorativos",
+   "sprite": {
+    "file": "furniture/book_stack.png",
+    "frame_size": [
+     10,
+     8
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 36,
+    "y": 160
+   },
+   "sort_y": 194,
+   "collision": null,
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default"
+  },
+  {
+   "id": "desk_books",
+   "name": "Pilha de livros (mesa)",
+   "type": "decor",
+   "render_layer": "sorted",
+   "editor_layer": "Decorativos",
+   "sprite": {
+    "file": "furniture/book_stack.png",
+    "frame_size": [
+     10,
+     8
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 50,
+    "y": 50
+   },
+   "sort_y": 73,
+   "collision": null,
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default"
+  },
+  {
+   "id": "desk_cup",
+   "name": "Caneca",
+   "type": "decor",
+   "render_layer": "sorted",
+   "editor_layer": "Decorativos",
+   "sprite": {
+    "file": "furniture/cup.png",
+    "frame_size": [
+     6,
+     6
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 86,
+    "y": 51
+   },
+   "sort_y": 73,
+   "collision": null,
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default"
+  },
+  {
+   "id": "storage_box",
+   "name": "Caixa de papelão",
+   "type": "decor",
+   "render_layer": "sorted",
+   "editor_layer": "Decorativos",
+   "sprite": {
+    "file": "furniture/storage_box.png",
+    "frame_size": [
+     16,
+     14
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 206,
+    "y": 176
+   },
+   "sort_y": 190,
+   "collision": {
+    "x": 0,
+    "y": 4,
+    "w": 16,
+    "h": 10
+   },
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default",
+   "shadow": true
+  },
+  {
+   "id": "plant_corner",
+   "name": "Planta do canto",
+   "type": "decor",
+   "render_layer": "sorted",
+   "editor_layer": "Animados",
+   "sprite": {
+    "file": "animations/plant_sway.png",
+    "frame_size": [
+     16,
+     24
+    ],
+    "frames": 4
+   },
+   "position": {
+    "x": 20,
+    "y": 52
+   },
+   "sort_y": 76,
+   "collision": {
+    "x": 3,
+    "y": 17,
+    "w": 10,
+    "h": 7
+   },
+   "states": {
+    "default": {
+     "animation": "plant_sway"
+    }
+   },
+   "default_state": "default",
+   "shadow": true
+  },
+  {
+   "id": "desk_cup_steam",
+   "name": "Vapor da caneca",
+   "type": "decor",
+   "render_layer": "sorted",
+   "editor_layer": "Animados",
+   "sprite": {
+    "file": "animations/cup_steam.png",
+    "frame_size": [
+     6,
+     8
+    ],
+    "frames": 3
+   },
+   "position": {
+    "x": 86,
+    "y": 43
+   },
+   "sort_y": 74,
+   "collision": null,
+   "states": {
+    "default": {
+     "animation": "cup_steam"
+    }
+   },
+   "default_state": "default"
+  },
+  {
+   "id": "desk_computer",
+   "name": "Computador",
+   "type": "interactive",
+   "render_layer": "sorted",
+   "editor_layer": "Interativos",
+   "sprite": {
+    "file": "spritesheets/computer.png",
+    "frame_size": [
+     32,
+     24
+    ],
+    "frames": 8
+   },
+   "position": {
+    "x": 56,
+    "y": 32
+   },
+   "sort_y": 73,
+   "collision": null,
+   "states": {
+    "off": {
+     "frame": 0
+    },
+    "on": {
+     "animation": "monitor_idle"
+    }
+   },
+   "default_state": "off",
+   "interaction": {
+    "hitbox": {
+     "x": 0,
+     "y": 44,
+     "w": 32,
+     "h": 28
+    },
+    "facing": "up",
+    "stand_point": {
+     "x": 72,
+     "y": 92
+    },
+    "actions": [
+     {
+      "name": "turn_on",
+      "label": "Ligar computador",
+      "from": "off",
+      "to": "on",
+      "animation": "computer_start",
+      "steve_anim": "interact"
+     },
+     {
+      "name": "turn_off",
+      "label": "Desligar computador",
+      "from": "on",
+      "to": "off",
+      "animation": "computer_shutdown",
+      "steve_anim": "interact"
+     },
+     {
+      "name": "use",
+      "label": "Usar computador",
+      "requires": "on",
+      "handler": "use_computer",
+      "seat": {
+       "x": 72,
+       "y": 80,
+       "facing": "up",
+       "anim": "sit_up",
+       "use_anim": "use_computer",
+       "exit": {
+        "x": 72,
+        "y": 92
+       }
+      }
+     }
+    ]
+   },
+   "linked_lights": [
+    "monitor_glow"
+   ]
+  },
+  {
+   "id": "floor_lamp",
+   "name": "Luminária de chão",
+   "type": "interactive",
+   "render_layer": "sorted",
+   "editor_layer": "Interativos",
+   "sprite": {
+    "file": "spritesheets/floor_lamp.png",
+    "frame_size": [
+     16,
+     32
+    ],
+    "frames": 2
+   },
+   "position": {
+    "x": 220,
+    "y": 42
+   },
+   "sort_y": 74,
+   "collision": {
+    "x": 2,
+    "y": 24,
+    "w": 12,
+    "h": 8
+   },
+   "states": {
+    "off": {
+     "frame": 0
+    },
+    "on": {
+     "frame": 1
+    }
+   },
+   "default_state": "off",
+   "interaction": {
+    "hitbox": {
+     "x": -8,
+     "y": 20,
+     "w": 36,
+     "h": 28
+    },
+    "facing": "up",
+    "stand_point": {
+     "x": 228,
+     "y": 84
+    },
+    "actions": [
+     {
+      "name": "turn_on",
+      "label": "Acender luminária",
+      "from": "off",
+      "to": "on",
+      "steve_anim": "interact"
+     },
+     {
+      "name": "turn_off",
+      "label": "Apagar luminária",
+      "from": "on",
+      "to": "off",
+      "steve_anim": "interact"
+     }
+    ]
+   },
+   "linked_lights": [
+    "floor_lamp_light"
+   ],
+   "shadow": true
+  },
+  {
+   "id": "ceiling_light",
+   "name": "Luminária de teto",
+   "type": "device",
+   "render_layer": "wall_mounted",
+   "editor_layer": "Interativos",
+   "sprite": {
+    "file": "spritesheets/ceiling_light.png",
+    "frame_size": [
+     16,
+     26
+    ],
+    "frames": 2
+   },
+   "position": {
+    "x": 120,
+    "y": 0
+   },
+   "sort_y": 0,
+   "collision": null,
+   "states": {
+    "off": {
+     "frame": 0
+    },
+    "on": {
+     "frame": 1
+    }
+   },
+   "default_state": "off",
+   "interaction": {
+    "hitbox": null,
+    "remote_only": true,
+    "stand_point": null,
+    "facing": "up",
+    "actions": [
+     {
+      "name": "turn_on",
+      "label": "Acender teto",
+      "from": "off",
+      "to": "on"
+     },
+     {
+      "name": "turn_off",
+      "label": "Apagar teto",
+      "from": "on",
+      "to": "off"
+     }
+    ]
+   },
+   "linked_lights": [
+    "ceiling_light_light"
+   ]
+  },
+  {
+   "id": "light_switch",
+   "name": "Interruptor do teto",
+   "type": "interactive",
+   "render_layer": "wall_mounted",
+   "editor_layer": "Interativos",
+   "sprite": {
+    "file": "spritesheets/light_switch.png",
+    "frame_size": [
+     8,
+     10
+    ],
+    "frames": 2
+   },
+   "position": {
+    "x": 102,
+    "y": 26
+   },
+   "sort_y": 0,
+   "collision": null,
+   "states": {
+    "off": {
+     "frame": 0
+    },
+    "on": {
+     "frame": 1
+    }
+   },
+   "default_state": "off",
+   "interaction": {
+    "hitbox": {
+     "x": -10,
+     "y": 22,
+     "w": 28,
+     "h": 30
+    },
+    "facing": "up",
+    "stand_point": {
+     "x": 104,
+     "y": 72
+    },
+    "actions": [
+     {
+      "name": "turn_on",
+      "label": "Ligar interruptor",
+      "from": "off",
+      "to": "on",
+      "steve_anim": "interact",
+      "affects": [
+       {
+        "object": "ceiling_light",
+        "action": "turn_on"
+       }
+      ]
+     },
+     {
+      "name": "turn_off",
+      "label": "Desligar interruptor",
+      "from": "on",
+      "to": "off",
+      "steve_anim": "interact",
+      "affects": [
+       {
+        "object": "ceiling_light",
+        "action": "turn_off"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "wall_clock",
+   "name": "Relógio de parede",
+   "type": "interactive",
+   "render_layer": "wall_mounted",
+   "editor_layer": "Interativos",
+   "sprite": {
+    "file": "objects/wall_clock_face.png",
+    "frame_size": [
+     13,
+     13
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 218,
+    "y": 12
+   },
+   "sort_y": 0,
+   "collision": null,
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default",
+   "interaction": {
+    "hitbox": {
+     "x": -14,
+     "y": 36,
+     "w": 36,
+     "h": 30
+    },
+    "facing": "up",
+    "stand_point": {
+     "x": 212,
+     "y": 72
+    },
+    "actions": [
+     {
+      "name": "check_time",
+      "label": "Ver as horas",
+      "handler": "check_time",
+      "steve_anim": "idle"
+     }
+    ]
+   },
+   "clock": {
+    "center": {
+     "x": 6,
+     "y": 6
+    },
+    "hour_len": 3,
+    "minute_len": 4,
+    "hour_color": "10141f",
+    "minute_color": "2e3347"
+   }
+  },
+  {
+   "id": "bookshelf",
+   "name": "Estante de livros",
+   "type": "interactive",
+   "render_layer": "sorted",
+   "editor_layer": "Interativos",
+   "sprite": {
+    "file": "objects/bookshelf.png",
+    "frame_size": [
+     32,
+     40
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 112,
+    "y": 24
+   },
+   "sort_y": 64,
+   "collision": {
+    "x": 0,
+    "y": 24,
+    "w": 32,
+    "h": 16
+   },
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default",
+   "interaction": {
+    "hitbox": {
+     "x": -8,
+     "y": 36,
+     "w": 48,
+     "h": 30
+    },
+    "facing": "up",
+    "stand_point": {
+     "x": 128,
+     "y": 78
+    },
+    "actions": [
+     {
+      "name": "browse",
+      "label": "Consultar documentos",
+      "handler": "browse_books",
+      "steve_anim": "interact"
+     },
+     {
+      "name": "read",
+      "label": "Ler um livro",
+      "handler": "read_books",
+      "steve_anim": "interact"
+     }
+    ]
+   },
+   "shadow": true
+  },
+  {
+   "id": "window_left",
+   "name": "Janela esquerda",
+   "type": "interactive",
+   "render_layer": "wall_mounted",
+   "editor_layer": "Janelas",
+   "sprite": {
+    "file": "objects/window_frame.png",
+    "frame_size": [
+     56,
+     34
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 46,
+    "y": 6
+   },
+   "sort_y": 0,
+   "collision": null,
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default",
+   "interaction": {
+    "hitbox": {
+     "x": -16,
+     "y": 42,
+     "w": 76,
+     "h": 34
+    },
+    "facing": "up",
+    "stand_point": {
+     "x": 36,
+     "y": 72
+    },
+    "actions": [
+     {
+      "name": "look_outside",
+      "label": "Olhar a paisagem",
+      "handler": "look_outside",
+      "steve_anim": "idle"
+     }
+    ]
+   }
+  },
+  {
+   "id": "window_right",
+   "name": "Janela direita",
+   "type": "interactive",
+   "render_layer": "wall_mounted",
+   "editor_layer": "Janelas",
+   "sprite": {
+    "file": "objects/window_frame.png",
+    "frame_size": [
+     56,
+     34
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 158,
+    "y": 6
+   },
+   "sort_y": 0,
+   "collision": null,
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default",
+   "interaction": {
+    "hitbox": {
+     "x": -6,
+     "y": 42,
+     "w": 68,
+     "h": 34
+    },
+    "facing": "up",
+    "stand_point": {
+     "x": 180,
+     "y": 72
+    },
+    "actions": [
+     {
+      "name": "look_outside",
+      "label": "Olhar a paisagem",
+      "handler": "look_outside",
+      "steve_anim": "idle"
+     }
+    ]
+   }
+  },
+  {
+   "id": "door_south",
+   "name": "Porta para a sala",
+   "type": "interactive",
+   "render_layer": "wall_mounted",
+   "editor_layer": "Portas",
+   "sprite": {
+    "file": "spritesheets/door.png",
+    "frame_size": [
+     32,
+     16
+    ],
+    "frames": 4
+   },
+   "position": {
+    "x": 112,
+    "y": 208
+   },
+   "sort_y": 0,
+   "collision": {
+    "by_state": {
+     "closed": {
+      "x": 0,
+      "y": 0,
+      "w": 32,
+      "h": 16
+     },
+     "open": null
+    }
+   },
+   "states": {
+    "closed": {
+     "frame": 0
+    },
+    "open": {
+     "frame": 3
+    }
+   },
+   "default_state": "closed",
+   "interaction": {
+    "hitbox": {
+     "x": -8,
+     "y": -24,
+     "w": 48,
+     "h": 28
+    },
+    "facing": "down",
+    "stand_point": {
+     "x": 128,
+     "y": 196
+    },
+    "actions": [
+     {
+      "name": "open",
+      "label": "Abrir porta",
+      "from": "closed",
+      "to": "open",
+      "animation": "door_open",
+      "steve_anim": "interact"
+     },
+     {
+      "name": "close",
+      "label": "Fechar porta",
+      "from": "open",
+      "to": "closed",
+      "animation": "door_close",
+      "steve_anim": "interact"
+     },
+     {
+      "name": "pass_through",
+      "label": "Atravessar",
+      "requires": "open",
+      "handler": "leave_room",
+      "target_room": "living_room"
+     }
+    ]
+   },
+   "trigger": {
+    "state": "open",
+    "rect": {
+     "x": 0,
+     "y": 8,
+     "w": 32,
+     "h": 8
+    },
+    "event": "leave_room",
+    "target_room": "living_room"
+   }
+  }
+ ],
+ "shadows": [
+  {
+   "id": "ambient_occlusion",
+   "of": null,
+   "sprite": "lighting/shadows/ambient_occlusion.png",
+   "frame_size": [
+    256,
+    224
+   ],
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "alpha_scales_with_daylight": false
+  },
+  {
+   "id": "shadow_desk",
+   "of": "desk",
+   "sprite": "lighting/shadows/shadow_desk.png",
+   "frame_size": [
+    50,
+    30
+   ],
+   "position": {
+    "x": 47,
+    "y": 48
+   },
+   "alpha_scales_with_daylight": true
+  },
+  {
+   "id": "shadow_cabinet",
+   "of": "cabinet",
+   "sprite": "lighting/shadows/shadow_cabinet.png",
+   "frame_size": [
+    34,
+    26
+   ],
+   "position": {
+    "x": 17,
+    "y": 172
+   },
+   "alpha_scales_with_daylight": true
+  },
+  {
+   "id": "shadow_storage_box",
+   "of": "storage_box",
+   "sprite": "lighting/shadows/shadow_storage_box.png",
+   "frame_size": [
+    18,
+    13
+   ],
+   "position": {
+    "x": 205,
+    "y": 180
+   },
+   "alpha_scales_with_daylight": true
+  },
+  {
+   "id": "shadow_plant_corner",
+   "of": "plant_corner",
+   "sprite": "lighting/shadows/shadow_plant_corner.png",
+   "frame_size": [
+    12,
+    12
+   ],
+   "position": {
+    "x": 22,
+    "y": 69
+   },
+   "alpha_scales_with_daylight": true
+  },
+  {
+   "id": "shadow_floor_lamp",
+   "of": "floor_lamp",
+   "sprite": "lighting/shadows/shadow_floor_lamp.png",
+   "frame_size": [
+    14,
+    15
+   ],
+   "position": {
+    "x": 221,
+    "y": 66
+   },
+   "alpha_scales_with_daylight": true
+  },
+  {
+   "id": "shadow_bookshelf",
+   "of": "bookshelf",
+   "sprite": "lighting/shadows/shadow_bookshelf.png",
+   "frame_size": [
+    34,
+    23
+   ],
+   "position": {
+    "x": 111,
+    "y": 48
+   },
+   "alpha_scales_with_daylight": true
+  }
+ ]
+}

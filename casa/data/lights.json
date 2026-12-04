@@ -1,0 +1,206 @@
+{
+ "description": "Formato aditivo: m\u00e1scaras RGB sobre preto. Render: superf\u00edcie de luz = ambiente; somar (BLEND_RGB_ADD) cada luz ativa tingida; multiplicar (BLEND_RGB_MULT) no quadro.",
+ "masks": {
+  "soft": "lighting/light_radial_soft.png",
+  "banded": "lighting/light_radial_banded.png",
+  "mask_size": 128
+ },
+ "ambient_keyframes": [
+  [
+   0,
+   [
+    40,
+    52,
+    100
+   ]
+  ],
+  [
+   5,
+   [
+    40,
+    52,
+    100
+   ]
+  ],
+  [
+   6.5,
+   [
+    220,
+    160,
+    150
+   ]
+  ],
+  [
+   8,
+   [
+    255,
+    255,
+    255
+   ]
+  ],
+  [
+   17,
+   [
+    255,
+    255,
+    255
+   ]
+  ],
+  [
+   18.5,
+   [
+    255,
+    190,
+    150
+   ]
+  ],
+  [
+   20.5,
+   [
+    40,
+    52,
+    100
+   ]
+  ],
+  [
+   24,
+   [
+    40,
+    52,
+    100
+   ]
+  ]
+ ],
+ "sky_keyframes": [
+  [
+   0,
+   "night"
+  ],
+  [
+   5,
+   "night"
+  ],
+  [
+   6.5,
+   "dusk"
+  ],
+  [
+   8,
+   "day"
+  ],
+  [
+   17,
+   "day"
+  ],
+  [
+   18.5,
+   "dusk"
+  ],
+  [
+   20.5,
+   "night"
+  ],
+  [
+   24,
+   "night"
+  ]
+ ],
+ "lights": [
+  {
+   "id": "ceiling_light_light",
+   "position": {
+    "x": 128,
+    "y": 112
+   },
+   "radius": 125,
+   "color": [
+    255,
+    214,
+    150
+   ],
+   "intensity": 0.95,
+   "mask": "banded",
+   "enabled_by": {
+    "object": "ceiling_light",
+    "states": [
+     "on"
+    ]
+   }
+  },
+  {
+   "id": "floor_lamp_light",
+   "position": {
+    "x": 228,
+    "y": 56
+   },
+   "radius": 72,
+   "color": [
+    255,
+    190,
+    110
+   ],
+   "intensity": 0.9,
+   "mask": "banded",
+   "enabled_by": {
+    "object": "floor_lamp",
+    "states": [
+     "on"
+    ]
+   }
+  },
+  {
+   "id": "monitor_glow",
+   "position": {
+    "x": 72,
+    "y": 60
+   },
+   "radius": 40,
+   "color": [
+    110,
+    190,
+    255
+   ],
+   "intensity": 0.65,
+   "mask": "soft",
+   "enabled_by": {
+    "object": "desk_computer",
+    "states": [
+     "on"
+    ]
+   }
+  }
+ ],
+ "beams": [
+  {
+   "id": "beam_left",
+   "window": "window_left",
+   "position": {
+    "x": 52,
+    "y": 48
+   },
+   "sprites": {
+    "day": "lighting/window_beam_day.png",
+    "dusk": "lighting/window_beam_dusk.png",
+    "night": "lighting/window_beam_moon.png"
+   }
+  },
+  {
+   "id": "beam_right",
+   "window": "window_right",
+   "position": {
+    "x": 164,
+    "y": 48
+   },
+   "sprites": {
+    "day": "lighting/window_beam_day.png",
+    "dusk": "lighting/window_beam_dusk.png",
+    "night": "lighting/window_beam_moon.png"
+   }
+  }
+ ],
+ "beam_intensity_by_sky": {
+  "day": 1.0,
+  "dusk": 0.7,
+  "night": 0.45
+ }
+}
