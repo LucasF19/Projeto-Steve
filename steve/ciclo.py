@@ -11,15 +11,42 @@ import json
 import re
 from datetime import datetime
 
-from .brain import decidir as _decidir, interpretar_pesquisa
+from .brain import decidir as _decidir, interpretar_pesquisa, pensar, puxar_assunto
 from .actions import executar_acao
 from .memory import criar_tabela, salvar_memoria
 from .config import ARQUIVO_PESQUISAS
 from .necessidades import Necessidades
+from . import interior as _interior
+from . import mercado as _mercado
 
 NECESSIDADES = Necessidades()
 
-__all__ = ["preparar", "decidir", "executar_decisao", "necessidades", "definir_relogio", "continuar_dormindo"]
+__all__ = ["preparar", "decidir", "executar_decisao", "necessidades", "definir_relogio", "continuar_dormindo",
+           "conversar", "interior", "iniciativa"]
+
+
+def conversar(mensagem, contexto="", conversa_recente=""):
+    """O Lucas falou com o Steve: ele responde (e guarda a conversa na memória)."""
+    _interior.atual().conversou()
+    return pensar(mensagem, contexto, conversa_recente).strip()
+
+
+def interior():
+    """Humor, projeto e gostos, para a interface."""
+    return _interior.atual().resumo()
+
+
+def iniciativa(saida=None, abertura=False):
+    """Se o Steve quiser puxar conversa agora, devolve o que ele diz; senão, None.
+    abertura=True: o programa acabou de abrir (o Lucas chegou)."""
+    it = _interior.atual()
+    motivo = it.quer_puxar_assunto(saida, abertura)
+    if not motivo:
+        return None
+    fala = puxar_assunto(motivo, (saida or {}).get("texto", ""))
+    if fala:
+        it.falou_por_conta()
+    return fala or None
 
 
 def preparar():
@@ -92,12 +119,20 @@ def executar_decisao(decisao):
         saida["sonho"] = sonho
         saida["curiosidades"] = sonho.get("curiosidades", [])
 
-    elif tipo == "procurar_livro":
+    elif tipo in ("procurar_livro", "procurar_musica"):
         saida["texto"] = resultado.get("texto", "")
         saida["fontes"] = resultado.get("fontes", [])
+        if resultado.get("livro"):
+            saida["livro"] = resultado["livro"]
+        if resultado.get("musica"):
+            saida["musica"] = resultado["musica"]
 
     elif tipo in ("refletir", "descansar"):
         saida["texto"] = str(resultado)      # já registrados na memória pelo cérebro
+
+    elif tipo == "ir_ao_mercado":            # a memória já foi salva; o corpo usa as compras
+        for chave in ("texto", "compras", "total", "fala_caixa"):
+            saida[chave] = resultado.get(chave, saida.get(chave))
 
     else:
         saida["texto"] = str(resultado)
@@ -108,6 +143,15 @@ def executar_decisao(decisao):
             if achado:
                 saida["imagem"] = achado.group(1).strip()
 
+    if tipo not in ("ir_ao_mercado", "dormir"):
+        _mercado.usar_algo()                 # de vez em quando ele come ou usa algo da despensa
     NECESSIDADES.registrar(tipo, decisao.get("consulta", ""))
     saida["necessidades"] = NECESSIDADES.resumo()
+
+    # humor e projeto reagem ao que aconteceu
+    for tipo_memoria, texto in _interior.atual().reagir(tipo, saida, decisao.get("consulta", "")):
+        salvar_memoria(tipo_memoria, texto)
+        saida["texto"] = (saida["texto"] + "\n\n" + texto).strip()
+        saida["projeto_evento"] = texto
+    saida["interior"] = _interior.atual().resumo()
     return saida

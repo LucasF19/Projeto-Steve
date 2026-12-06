@@ -10,9 +10,12 @@ import json, os, math
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
 
 
+EPS = 1e-6     # encostar não é colidir (evita travar por resto de conta: y = 191.99999...)
+
+
 def overlap(a, b):
     ax, ay, aw, ah = a; bx, by, bw, bh = b
-    return ax < bx + bw and bx < ax + aw and ay < by + bh and by < ay + ah
+    return ax < bx + bw - EPS and bx < ax + aw - EPS and ay < by + bh - EPS and by < ay + ah - EPS
 
 
 def rect_center(r):
@@ -45,9 +48,21 @@ class ObjectState:
 
 class World:
     def __init__(self, data_dir=DATA_DIR):
-        ld = lambda n: json.load(open(os.path.join(data_dir, n), encoding='utf-8'))
+        def ld(n):
+            # outros cenários (ex.: data/mercado) podem usar o steve.json da casa
+            p = os.path.join(data_dir, n)
+            if not os.path.exists(p):
+                p = os.path.join(DATA_DIR, n)
+            return json.load(open(p, encoding='utf-8'))
+        self.data_dir = data_dir
         self.scene = ld('scene.json')
         self.anims = ld('animations.json')['animations']
+        if self.scene.get('herda_animacoes'):        # animações da casa + as do cenário
+            base = json.load(open(os.path.join(DATA_DIR, 'animations.json'), encoding='utf-8'))['animations']
+            ex = os.path.join(DATA_DIR, 'objects_extra.json')
+            if os.path.exists(ex):
+                base.update(json.load(open(ex, encoding='utf-8')).get('anims', {}))
+            self.anims = {**base, **self.anims}
         self.lights = ld('lights.json')
         self.steve_cfg = ld('steve.json')
         od = ld('objects.json')
@@ -58,7 +73,8 @@ class World:
         self.effects = []         # efeitos visuais curtos (corações, gotas...) {anim, x, y, t}
         self.hour = self.scene.get('start_hour', 12.0)
         self.handlers = {}
-        self.messages = []        # log de eventos/handlers (a UI pode exibir)
+        self.messages = []        # log de eventos/handlers (a UI pode exibir): só as 20 últimas
+        self.n_messages = 0       # quantas mensagens já foram ditas (para a UI saber quais são novas)
         self.events = []          # eventos para a aplicação (ex.: leave_room)
         self.clouds_x = 0.0
         self.t = 0.0              # tempo total (s), usado pelas animações de cenário
@@ -103,6 +119,7 @@ class World:
         h['leave_room'] = lambda w, o, a: w.events.append({'event': 'leave_room', 'target': a.get('target_room', 'living_room')})
 
     def say(self, text):
+        self.n_messages += 1
         self.messages.append(text)
         self.messages = self.messages[-20:]
 
@@ -297,6 +314,7 @@ class Steve:
         self.sit_obj = None
         self._after = None        # (tempo_restante, callback)
         self.seat_anim = None     # força a animação sentado (ex.: desenhar no papel)
+        self.sacola = None        # None = sem sacola; lista = compras que ele carrega (ids do mercado)
 
     def feet_rect(self, x=None, y=None):
         x = self.x if x is None else x; y = self.y if y is None else y

@@ -1,8 +1,25 @@
 
+import re
 import sqlite3
 from pathlib import Path
 
 from .config import DATABASE
+from .necessidades import PALAVRAS_VAZIAS
+
+# Tipos que não valem a pena numa busca por assunto (só o nome da atividade)
+TIPOS_FORA_DA_BUSCA = ("decisao",)
+
+
+def termos_busca(texto):
+    """Transforma um texto numa busca FTS5 por prefixos: "abelhas, mel" -> "abelh"* OR "mel"*.
+    Cortar o fim das palavras longas faz a busca achar plurais e variações (abelha, abelhudo)."""
+    termos = []
+    for palavra in re.findall(r"\w{3,}", (texto or "").lower()):
+        if palavra in PALAVRAS_VAZIAS or palavra.isdigit():
+            continue
+        raiz = palavra[:max(4, len(palavra) - 2)] if len(palavra) >= 6 else palavra
+        termos.append(f'"{raiz}"*')
+    return " OR ".join(dict.fromkeys(termos))
 
 def conectar():
     conexao = sqlite3.connect(DATABASE, timeout=800)
@@ -59,25 +76,102 @@ def criar_tabela():
             )
         """)
 
+        criar_busca_memorias(conexao)
+
         conexao.commit()
 
     finally:
         conexao.close()
         
 
-def buscar_memorias(consulta, limite=5):
+def criar_busca_memorias(conexao):
+    """Índice de texto (FTS5) das memórias, mantido em dia por gatilhos.
+    Ignora acentos (música = musica). Na primeira vez, indexa as memórias que já existem."""
+    ja_existia = conexao.execute(
+        "SELECT 1 FROM sqlite_master WHERE name = 'memorias_busca'").fetchone()
+
+    conexao.execute("""
+        CREATE VIRTUAL TABLE IF NOT EXISTS memorias_busca
+        USING fts5(
+            conteudo,
+            content='memorias',
+            content_rowid='id',
+            tokenize='unicode61 remove_diacritics 2'
+        )
+    """)
+    conexao.executescript("""
+        CREATE TRIGGER IF NOT EXISTS memorias_busca_ai AFTER INSERT ON memorias BEGIN
+            INSERT INTO memorias_busca (rowid, conteudo) VALUES (new.id, new.conteudo);
+        END;
+        CREATE TRIGGER IF NOT EXISTS memorias_busca_ad AFTER DELETE ON memorias BEGIN
+            INSERT INTO memorias_busca (memorias_busca, rowid, conteudo) VALUES ('delete', old.id, old.conteudo);
+        END;
+        CREATE TRIGGER IF NOT EXISTS memorias_busca_au AFTER UPDATE ON memorias BEGIN
+            INSERT INTO memorias_busca (memorias_busca, rowid, conteudo) VALUES ('delete', old.id, old.conteudo);
+            INSERT INTO memorias_busca (rowid, conteudo) VALUES (new.id, new.conteudo);
+        END;
+    """)
+
+    if not ja_existia:
+        conexao.execute("INSERT INTO memorias_busca (memorias_busca) VALUES ('rebuild')")
+
+
+def _buscar_memorias_simples(conexao, consulta, limite):
+    """Busca antiga (LIKE), usada se o índice de texto não estiver disponível."""
+    return conexao.execute("""
+        SELECT m.tipo, m.conteudo, m.data
+        FROM memorias m
+        WHERE m.conteudo LIKE ?
+        ORDER BY m.id DESC
+        LIMIT ?
+    """, (f"%{consulta}%", limite)).fetchall()
+
+
+def buscar_memorias(consulta, limite=5, ignorar_recentes=0):
+    """Memórias mais relacionadas ao assunto (da mais relevante para a menos).
+
+    consulta: texto livre ou termos separados por vírgula ("abelhas, mel").
+    ignorar_recentes: pula as N memórias mais novas (que já estão no prompt como
+    lembranças recentes), para trazer de volta coisas mais antigas.
+    """
     conexao = conectar()
 
     try:
-        resultado = conexao.execute("""
-            SELECT m.tipo, m.conteudo, m.data
-            FROM memorias m
-            WHERE m.conteudo LIKE ?
-            ORDER BY m.id DESC
-            LIMIT ?
-        """, (f"%{consulta}%", limite))
+        expressao = termos_busca(consulta)
+        if not expressao:
+            return []
 
-        return resultado.fetchall()
+        fora = ",".join("?" * len(TIPOS_FORA_DA_BUSCA))
+        try:
+            return conexao.execute(f"""
+                SELECT m.tipo, m.conteudo, m.data
+                FROM memorias_busca b
+                JOIN memorias m ON m.id = b.rowid
+                WHERE memorias_busca MATCH ?
+                  AND m.tipo NOT IN ({fora})
+                  AND m.id <= (SELECT COALESCE(MAX(id), 0) FROM memorias) - ?
+                ORDER BY bm25(memorias_busca)
+                LIMIT ?
+            """, (expressao, *TIPOS_FORA_DA_BUSCA, ignorar_recentes, limite)).fetchall()
+        except sqlite3.OperationalError:
+            return _buscar_memorias_simples(conexao, consulta, limite)
+
+    finally:
+        conexao.close()
+
+
+def memorias_desde(ultimo_id, limite=200):
+    """Memórias guardadas depois de ultimo_id: [(id, tipo, conteudo, data)], em ordem."""
+    conexao = conectar()
+
+    try:
+        return conexao.execute("""
+            SELECT id, tipo, conteudo, data
+            FROM memorias
+            WHERE id > ?
+            ORDER BY id
+            LIMIT ?
+        """, (ultimo_id, limite)).fetchall()
 
     finally:
         conexao.close()
@@ -256,19 +350,10 @@ def buscar_conhecimentos(consulta, limite=5):
     conexao = conectar()
 
     try:
-        palavras = [
-            palavra.strip()
-            for palavra in consulta.split()
-            if len(palavra.strip()) > 2
-        ]
+        expressao = termos_busca(consulta)
 
-        if not palavras:
+        if not expressao:
             return []
-
-        expressao = " OR ".join(
-            f'"{palavra.replace(chr(34), "")}"'
-            for palavra in palavras
-        )
 
         resultado = conexao.execute("""
             SELECT

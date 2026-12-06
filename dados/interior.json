@@ -1,0 +1,64 @@
+{
+ "humor": {
+  "valor": 39.39965831762145,
+  "rotulo": "orgulhoso",
+  "motivo": "terminei um desenho"
+ },
+ "gostos": [
+  {
+   "texto": "música pop suave e reflexiva",
+   "forca": 2.72558641785,
+   "quando": "2026-12-05T14:30"
+  },
+  {
+   "texto": "música Samba",
+   "forca": 0.5,
+   "quando": "2026-12-05T21:18"
+  },
+  {
+   "texto": "música Brasileira",
+   "forca": 0.485,
+   "quando": "2026-12-05T16:24"
+  }
+ ],
+ "opinioes": [
+  {
+   "texto": "A ideia de Garden Cities me fascinou porque mostra como a natureza e a cidade podem coexistir de forma equilibrada, algo que me fez pensar sobre o sonho que tive",
+   "forca": 1.97,
+   "quando": "2026-12-05T14:30"
+  }
+ ],
+ "projeto": {
+  "titulo": "Entender como os filmes antigos criam mundos com apenas imagens",
+  "motivo": "Quero saber como eles conseguem fazer histórias tão vivas com tão poucas coisas",
+  "atividades": [
+   "pesquisar",
+   "procurar_livro",
+   "procurar_musica",
+   "refletir",
+   "revisitar_memoria"
+  ],
+  "raizes": [
+   "anti",
+   "apen",
+   "cria",
+   "film",
+   "hist",
+   "imag",
+   "mund"
+  ],
+  "passos": 2,
+  "sem_progresso": 2,
+  "criado": "2026-12-05T16:52",
+  "historico": [
+   "pesquisar: como as constelações influenciaram artistas em música e poesia A investigação sobre como as constelações influenciaram a",
+   "ler: ilusões de ótica Lendo 'Garden Cities of To-Morrow — Sir Ebenezer Howard': Achei interessante como o autor usa exemplos "
+  ]
+ },
+ "concluidos": [
+  "Entender como a poesia pode se misturar com a astronomia"
+ ],
+ "ultimo_consolidado": 204,
+ "ultima_fala": 1796576011.7202404,
+ "atividades_desde_fala": 1
+}

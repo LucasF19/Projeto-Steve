@@ -42,6 +42,8 @@ def iniciar_steve():
                 "dormir": "Sonho:",
                 "refletir": "Reflexão:",
                 "descansar": "Enquanto descansava:",
+                "procurar_livro": "Livro novo na estante:",
+                "procurar_musica": "Música nova na playlist:",
             }
             print("\n" + titulos.get(saida["tipo"], "Resultado:"))
             print(saida["texto"])

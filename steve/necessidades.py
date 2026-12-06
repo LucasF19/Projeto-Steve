@@ -14,6 +14,7 @@ import time
 from datetime import datetime
 
 from .config import PASTA_DADOS
+from .mercado import aberto as mercado_aberto
 
 ARQUIVO = PASTA_DADOS / "necessidades.json"
 
@@ -33,11 +34,13 @@ EFEITOS = {
     "pesquisar":         {"energia": -12, "curiosidade": -35, "reflexao": 18, "criatividade": 5},
     "ler":               {"energia": -8,  "curiosidade": -22, "reflexao": 12, "criatividade": 8},
     "procurar_livro":    {"energia": -6,  "curiosidade": -15, "reflexao": 4},
+    "procurar_musica":   {"energia": -5,  "criatividade": -12, "novidade": -15, "reflexao": -6},
     "desenhar":          {"energia": -10, "criatividade": -45, "curiosidade": 6, "reflexao": 4},
     "refletir":          {"energia": -4,  "reflexao": -40, "criatividade": 10, "curiosidade": 8},
     "revisitar_memoria": {"energia": -4,  "reflexao": -25, "curiosidade": 6},
     "descansar":         {"energia": 28,  "reflexao": -12, "criatividade": 4},
     "dormir":            {"energia": 100, "curiosidade": 25, "criatividade": 18, "reflexao": -30, "novidade": -40},
+    "ir_ao_mercado":     {"energia": -10, "novidade": -40, "curiosidade": -6, "reflexao": 8, "criatividade": 6},
 }
 
 # Assuntos para despertar curiosidades novas (sorteados a cada decisão e nos sonhos)
@@ -152,8 +155,9 @@ class Necessidades:
         self.salvar()
 
     # ------------------------------------------------------------------ escolha
-    def pontuar(self, livros_pendentes=0):
-        """Quanto cada atividade faz sentido agora (maior = mais vontade)."""
+    def pontuar(self, livros_pendentes=0, bonus=None):
+        """Quanto cada atividade faz sentido agora (maior = mais vontade).
+        bonus: peso extra por atividade (o projeto e o humor do Steve, ver interior.py)."""
         v = self.valores
         cansaco = 100 - v["energia"]
         noite = self.e_noite()
@@ -164,21 +168,27 @@ class Necessidades:
             "pesquisar": v["curiosidade"] * 1.0 - 10,
             "ler": v["curiosidade"] * 0.65 + v["reflexao"] * 0.25 + (22 if livros_pendentes else 0),
             "procurar_livro": v["curiosidade"] * 0.7 + (30 if not livros_pendentes else -35),
+            "procurar_musica": v["criatividade"] * 0.45 + v["novidade"] * 0.45 + v["reflexao"] * 0.2,
             "desenhar": v["criatividade"] * 1.05,
             "refletir": v["reflexao"] * 1.0 + 5,
             "revisitar_memoria": v["reflexao"] * 0.6 + v["novidade"] * 0.15,
+            # sair de casa: quando está entediado da rotina e com energia para andar
+            "ir_ao_mercado": v["novidade"] * 0.7 + min(v["energia"], 70) * 0.15 - 12,
         }
         for tipo in p:                          # repetir cansa; variar anima
             n = recentes.count(tipo)
             p[tipo] -= n * (12 + v["novidade"] * 0.35)
             if n == 0:
                 p[tipo] += v["novidade"] * 0.3
+        for tipo, extra in (bonus or {}).items():
+            if tipo in p:
+                p[tipo] += extra
         return p
 
-    def acoes_possiveis(self, disponiveis, quantidade=3, livros_pendentes=0):
+    def acoes_possiveis(self, disponiveis, quantidade=3, livros_pendentes=0, bonus=None):
         """As atividades que serão oferecidas ao cérebro, das mais desejadas para as menos."""
         self.passar_tempo()
-        p = {k: s + random.uniform(0, 8) for k, s in self.pontuar(livros_pendentes).items() if k in disponiveis}
+        p = {k: s + random.uniform(0, 8) for k, s in self.pontuar(livros_pendentes, bonus).items() if k in disponiveis}
         v = self.valores
         if v["energia"] < 18:                                   # exausto: só descansar
             return [k for k in ("dormir", "descansar") if k in p]
@@ -186,6 +196,10 @@ class Necessidades:
             p.pop("pesquisar", None)                            # duas seguidas já bastam
         if "procurar_livro" in self.tipos_recentes(2):
             p.pop("procurar_livro", None)                       # acabou de trazer um livro: hora de ler
+        if "procurar_musica" in self.tipos_recentes(3):
+            p.pop("procurar_musica", None)                      # uma música nova de cada vez
+        if "ir_ao_mercado" in self.tipos_recentes(6) or not mercado_aberto(self.hora_atual()) or v["energia"] < 30:
+            p.pop("ir_ao_mercado", None)                        # mercado fechado, cansado ou acabou de ir
         if self.e_noite():
             if v["energia"] > 90:
                 p.pop("dormir", None)                           # acabou de acordar

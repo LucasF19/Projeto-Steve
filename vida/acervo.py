@@ -3,6 +3,7 @@
 - pesquisas(): dados/pesquisas.jsonl (com links) + pesquisas antigas do banco (sem links)
 - desenhos():  dados/drawings/*.png
 - memorias():  últimas memórias do banco
+- playlist():  dados/playlist.json (músicas que o Steve adicionou)
 Tudo em cache por alguns segundos, para não ler o disco a cada quadro.
 """
 import json
@@ -90,6 +91,30 @@ def pesquisas():
     return _cacheado("pesquisas", _ler_pesquisas)
 
 
+def _chave_pergunta(texto):
+    """Normaliza a pergunta para achar repetidas ("Como a arquitetura...?" = "como a arquitetura...")."""
+    return re.sub(r"[^\w ]", "", (texto or "").lower()).strip()
+
+
+def _ler_pesquisas_unicas():
+    """Uma entrada por pergunta (a mais recente, de preferência a que tem links), com "vezes"."""
+    grupos = {}
+    for p in pesquisas():                      # já vem da mais nova para a mais antiga
+        chave = _chave_pergunta(p.get("consulta"))
+        if chave not in grupos:
+            grupos[chave] = {**p, "vezes": 1}
+        else:
+            g = grupos[chave]
+            g["vezes"] += 1
+            if not g.get("fontes") and p.get("fontes"):          # troca pela versão com links
+                grupos[chave] = {**p, "vezes": g["vezes"], "data": g["data"]}
+    return list(grupos.values())
+
+
+def pesquisas_unicas():
+    return _cacheado("pesquisas_unicas", _ler_pesquisas_unicas)
+
+
 # ------------------------------------------------------------------ desenhos
 def _ler_desenhos():
     if not os.path.isdir(PASTA_DESENHOS):
@@ -113,20 +138,70 @@ def desenhos():
     return _cacheado("desenhos", _ler_desenhos)
 
 
+def _ler_titulos_desenhos():
+    """Título e motivo de cada desenho, pelo nome do arquivo (das memórias de criação)."""
+    out = {}
+    for (conteudo,) in _consultar("SELECT conteudo FROM memorias WHERE tipo = 'criacao'"):
+        texto = str(conteudo or "")
+        arq = re.search(r"Arquivo:\s*(.+)", texto)
+        if not arq:
+            continue
+        titulo = re.search(r"T[íi]tulo:\s*(.+)", texto)
+        motivo = re.search(r"Motivo:\s*(.+)", texto)
+        out[os.path.basename(arq.group(1).strip())] = {
+            "titulo": titulo.group(1).strip() if titulo else "",
+            "motivo": motivo.group(1).strip() if motivo else ""}
+    return out
+
+
+def titulos_desenhos():
+    return _cacheado("titulos_desenhos", _ler_titulos_desenhos)
+
+
 # ------------------------------------------------------------------ memórias
 NOMES_MEMORIA = {"pesquisa": "Pesquisa", "decisao": "Decisão", "curiosidade": "Curiosidade",
                  "steve": "Pensamento", "acao": "Ação", "leitura": "Leitura", "pesquisa_vazia": "Pesquisa sem resultado",
                  "sonho": "Sonho", "intencao": "Intenção", "reflexao": "Reflexão", "descanso": "Descanso",
-                 "criacao": "Criação"}
+                 "criacao": "Criação", "musica": "Música", "livro": "Livro", "diario": "Diário",
+                 "gosto": "Gosto", "opiniao": "Opinião", "projeto": "Projeto", "conquista": "Conquista",
+                 "usuario": "Lucas", "mercado": "Mercado"}
+
+
+# Grupos dos filtros da aba Memórias: (chave, nome, tipos). "conversa" é calculado (ver _ler_memorias).
+GRUPOS_MEMORIA = [
+    ("tudo", "Tudo", None),
+    ("diario", "Diário", {"diario", "conquista", "projeto", "mercado"}),
+    ("ideias", "Ideias", {"steve", "reflexao", "descanso", "intencao", "gosto", "opiniao", "curiosidade"}),
+    ("aprendeu", "Aprendeu", {"pesquisa", "pesquisa_vazia", "leitura", "livro"}),
+    ("criou", "Criou", {"criacao", "acao", "musica"}),
+    ("sonhos", "Sonhos", {"sonho"}),
+    ("conversa", "Conversas", {"conversa"}),
+    ("decisoes", "Decisões", {"decisao"}),
+]
 
 
 def _ler_memorias():
     out = []
-    for tipo, conteudo, data in _consultar("SELECT tipo, conteudo, data FROM memorias ORDER BY id DESC LIMIT 40"):
+    linhas = _consultar("SELECT tipo, conteudo, data FROM memorias ORDER BY id DESC LIMIT 200")
+    for i, (tipo, conteudo, data) in enumerate(linhas):
         texto = re.sub(r"\s+", " ", str(conteudo or "")).strip()
-        out.append({"tipo": tipo, "rotulo": NOMES_MEMORIA.get(tipo, (tipo or "").capitalize()),
+        anterior = linhas[i + 1][0] if i + 1 < len(linhas) else None
+        # a resposta do Steve é guardada logo depois da mensagem do Lucas
+        conversa = tipo == "usuario" or (tipo == "steve" and (anterior == "usuario" or texto.startswith("(Puxei conversa")))
+        rotulo = "Lucas" if tipo == "usuario" else "Steve respondeu" if conversa else             NOMES_MEMORIA.get(tipo, (tipo or "").capitalize())
+        if texto.startswith("(Puxei conversa"):
+            rotulo, texto = "Steve puxou assunto", texto.split(")", 1)[-1].strip()
+        out.append({"tipo": tipo, "grupo": "conversa" if conversa else tipo, "rotulo": rotulo,
                     "texto": texto, "data": _data_banco(data)})
     return out
+
+
+def memorias_do_grupo(grupo):
+    """Memórias de um filtro da aba Memórias ("tudo" esconde só as decisões)."""
+    tipos = next((t for chave, _, t in GRUPOS_MEMORIA if chave == grupo), None)
+    if tipos is None:
+        return [m for m in memorias() if m["tipo"] != "decisao"]
+    return [m for m in memorias() if m["grupo"] in tipos]
 
 
 def memorias():
@@ -185,6 +260,34 @@ def _ler_sonhos():
 
 def sonhos():
     return _cacheado("sonhos", _ler_sonhos)
+
+
+# ------------------------------------------------------------------ músicas
+def _ler_playlist():
+    """Músicas que o Steve adicionou à playlist (mais recentes primeiro)."""
+    from steve.musicas import playlist
+    out = []
+    for m in playlist():
+        try:
+            data = datetime.fromisoformat(m["adicionada_em"]) if m.get("adicionada_em") else None
+        except ValueError:
+            data = None
+        out.append({**m, "data": data})
+    out.sort(key=lambda m: m["data"] or datetime.min, reverse=True)
+    return out
+
+
+def playlist():
+    return _cacheado("playlist", _ler_playlist)
+
+
+def duracao(segundos):
+    """212 -> '3:32'."""
+    try:
+        s = int(segundos)
+    except (TypeError, ValueError):
+        return ""
+    return f"{s // 60}:{s % 60:02d}" if s > 0 else ""
 
 
 # ------------------------------------------------------------------ abrir coisas

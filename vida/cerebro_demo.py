@@ -8,10 +8,43 @@ sonhar e variar de atividade.
 import random
 import time
 
+from steve import mercado
+from steve.interior import Interior
 from steve.necessidades import Necessidades, sementes
 
 NECESSIDADES = Necessidades(persistir=False)
+INTERIOR = Interior(persistir=False)       # humor, projeto e gostos de mentira (não são salvos)
+INTERIOR.definir_projeto("Entender como os animais se comunicam", "as abelhas do sonho não saem da minha cabeça",
+                         ["pesquisar", "refletir", "desenhar"], ["abelhas", "polvo", "animais", "baleias"])
+INTERIOR.adicionar_gosto("o céu ao entardecer")
+INTERIOR.adicionar_gosto("música MPB", forca=0.5)
+
+_FALAS_DEMO = {
+    "abertura": "Ah, você chegou! Eu estava aqui pensando nas abelhas de novo... (demonstração)",
+    "pesquisar": "Lucas, olha só o que eu descobri agora há pouco! Quer que eu te conte? (demonstração)",
+    "desenhar": "Terminei um desenho! Não ficou perfeito, mas gostei das cores. (demonstração)",
+    "procurar_musica": "Achei uma música nova para a playlist, acho que você vai gostar. (demonstração)",
+    "ir_ao_mercado": "Voltei do mercadinho! A Dona Cida mandou um oi pra você. (demonstração)",
+    "outro": "Faz um tempinho que a gente não conversa... o que você anda fazendo? (demonstração)",
+}
 _ESTANTE = []          # livros "encontrados" nesta demonstração
+_MUSICAS_DEMO = [
+    ("bossa nova", {"id": -1, "titulo": "Águas de Março", "artista": "Elis Regina & Tom Jobim", "album": "Elis & Tom",
+                    "genero": "MPB", "ano": "1974", "duracao": 212, "url": ""}),
+    ("jazz calmo", {"id": -2, "titulo": "So What", "artista": "Miles Davis", "album": "Kind of Blue",
+                    "genero": "Jazz", "ano": "1959", "duracao": 562, "url": ""}),
+    ("músicas sobre o mar", {"id": -3, "titulo": "O Mar", "artista": "Dorival Caymmi", "album": "Canções Praieiras",
+                             "genero": "MPB", "ano": "1954", "duracao": 180, "url": ""}),
+]
+
+_MERCADO_DEMO = [
+    ("ingredientes para um bolo de fubá", "Vou fazer um bolo de fubá para o café da tarde.",
+     ["fuba", "ovos", "leite", "acucar", "manteiga"], "Dona Cida, me deseja sorte com o bolo!"),
+    ("frutas para a semana", "Quero deixar a fruteira cheia e colorida.",
+     ["banana", "maca", "laranja", "limao"], "As bananas estão lindas hoje!"),
+    ("um lanche gostoso", "Um café com pão de queijo, ouvindo um disco.",
+     ["cafe", "pao_de_queijo", "queijo", "goiabada"], "Obrigado, Dona Cida! Até a próxima."),
+]
 
 _PESQUISAS = [
     ("Fiquei pensando em por que o céu fica laranja no fim da tarde.",
@@ -73,12 +106,39 @@ def definir_relogio(funcao_hora):
     NECESSIDADES.hora = funcao_hora
 
 
+def interior():
+    return INTERIOR.resumo()
+
+
+def iniciativa(saida=None, abertura=False):
+    motivo = INTERIOR.quer_puxar_assunto(saida, abertura)
+    if not motivo:
+        return None
+    time.sleep(random.uniform(0.5, 1.5))
+    INTERIOR.falou_por_conta()
+    chave = "abertura" if abertura else (saida or {}).get("tipo")
+    return _FALAS_DEMO.get(chave, _FALAS_DEMO["outro"])
+
+
+def conversar(mensagem, contexto="", conversa_recente=""):
+    INTERIOR.conversou()
+    time.sleep(random.uniform(1.0, 2.0))
+    return random.choice([
+        "Hmm, interessante! Me conta mais sobre isso. (demonstração)",
+        "Nunca tinha pensado nisso desse jeito... acho que vou pesquisar depois. (demonstração)",
+        "Que bom que você veio conversar! Eu estava aqui distraído. (demonstração)",
+    ])
+
+
 def decidir(contexto_mundo=""):
     time.sleep(random.uniform(1.5, 3.0))
-    disponiveis = {"pesquisar", "desenhar", "refletir", "revisitar_memoria", "descansar", "dormir", "procurar_livro"}
+    disponiveis = {"pesquisar", "desenhar", "refletir", "revisitar_memoria", "descansar", "dormir", "procurar_livro",
+                   "procurar_musica", "ir_ao_mercado"}
     if _ESTANTE:
         disponiveis.add("ler")
-    opcoes = NECESSIDADES.acoes_possiveis(disponiveis, livros_pendentes=len(_ESTANTE))
+    bonus = INTERIOR.bonus_atividades()
+    bonus["ir_ao_mercado"] = bonus.get("ir_ao_mercado", 0) + 25     # na demonstração ele sai com frequência
+    opcoes = NECESSIDADES.acoes_possiveis(disponiveis, livros_pendentes=len(_ESTANTE), bonus=bonus)
     tipo = random.choices(opcoes, weights=[3, 2, 1][:len(opcoes)])[0]
     if tipo == "pesquisar":
         pensamento, consulta, _, _ = random.choice(_PESQUISAS)
@@ -86,6 +146,12 @@ def decidir(contexto_mundo=""):
         pensamento, consulta = "Meus olhos estão pesando... vou para a cama.", ""
     elif tipo == "procurar_livro":
         pensamento, consulta = "Quero um livro de histórias para ler com calma, longe da internet.", "contos"
+    elif tipo == "procurar_musica":
+        consulta = random.choice(_MUSICAS_DEMO)[0]
+        pensamento = f"Estou com vontade de ouvir algo novo... talvez {consulta}."
+    elif tipo == "ir_ao_mercado":
+        consulta = random.choice(_MERCADO_DEMO)[0]
+        pensamento = f"Cansei de ficar só aqui dentro. Vou dar uma volta até o mercadinho: {consulta}."
     else:
         pensamento, consulta, _ = _OUTRAS[tipo]
     return {"pensamento": pensamento, "tipo": tipo, "consulta": consulta}
@@ -104,6 +170,25 @@ def executar_decisao(decisao):
                           "Contos curtos parecem perfeitos para ler um pouco por vez. (demonstração)")
         saida["fontes"] = [{"titulo": "Contos — Eça de Queirós (Projeto Gutenberg)",
                             "url": "https://www.gutenberg.org/ebooks/31347"}]
+    elif tipo == "procurar_musica":
+        # a demonstração não grava na playlist de verdade: só mostra o resultado
+        m = next(m for t, m in _MUSICAS_DEMO if t == decisao["consulta"])
+        nome = f"{m['titulo']} — {m['artista']}"
+        youtube = "https://www.youtube.com/results?search_query=" + "+".join(nome.replace("—", "").split())
+        saida["texto"] = f"Adicionei '{nome}' à minha playlist.\n\nCombinou com o meu humor de agora. (demonstração)"
+        saida["fontes"] = [{"titulo": f"{nome} (YouTube)", "url": youtube}]
+        saida["musica"] = {**m, "motivo": "Combinou com o meu humor de agora. (demonstração)",
+                           "tema": decisao["consulta"], "youtube": youtube,
+                           "adicionada_em": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    elif tipo == "ir_ao_mercado":
+        # a demonstração não mexe na despensa de verdade: só escolhe e mostra
+        _, plano, ids, fala = next((m for m in _MERCADO_DEMO if m[0] == decisao["consulta"]), _MERCADO_DEMO[0])
+        compras = mercado.montar_compras(ids)
+        total = mercado.total(compras)
+        saida["texto"] = (f"Fui ao mercadinho do bairro!\n\n{plano} (demonstração)\n\nNa sacolinha:\n"
+                          + "\n".join(f"• {p['nome']}  ({mercado.preco(p['preco'])})" for p in compras)
+                          + f"\n\nTotal no caixa: {mercado.preco(total)}.")
+        saida.update(compras=compras, total=total, fala_caixa=fala)
     elif tipo == "dormir":
         sonho, sentimento, curiosidades, intencao = random.choice(_SONHOS)
         saida["texto"] = sonho
@@ -114,4 +199,12 @@ def executar_decisao(decisao):
         saida["texto"] = _OUTRAS[tipo][2]
     NECESSIDADES.registrar(tipo, decisao.get("consulta", ""))
     saida["necessidades"] = NECESSIDADES.resumo()
+    if tipo == "dormir":
+        INTERIOR.acordar(saida["sonho"]["sentimento"], 3)
+    if tipo == "desenhar":          # a demonstração não desenha de verdade, mas o orgulho conta
+        INTERIOR.acontecer("desenho")
+    for _, texto in INTERIOR.reagir(tipo, saida, decisao.get("consulta", "")):
+        saida["texto"] = (saida["texto"] + "\n\n" + texto).strip()
+        saida["projeto_evento"] = texto
+    saida["interior"] = INTERIOR.resumo()
     return saida

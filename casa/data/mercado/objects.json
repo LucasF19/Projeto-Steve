@@ -1,0 +1,546 @@
+{
+ "objects": [
+  {
+   "id": "prateleira_mercearia",
+   "name": "Prateleira da mercearia",
+   "type": "interactive",
+   "render_layer": "sorted",
+   "sprite": {
+    "file": "mercado/prateleira.png",
+    "frame_size": [
+     64,
+     46
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 20,
+    "y": 18
+   },
+   "sort_y": 64,
+   "collision": {
+    "x": 0,
+    "y": 34,
+    "w": 64,
+    "h": 12
+   },
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default",
+   "interaction": {
+    "hitbox": {
+     "x": 0,
+     "y": 40,
+     "w": 64,
+     "h": 34
+    },
+    "facing": "up",
+    "stand_point": {
+     "x": 52,
+     "y": 76
+    },
+    "actions": [
+     {
+      "name": "pegar",
+      "label": "Pegar um produto",
+      "steve_anim": "interact"
+     },
+     {
+      "name": "olhar",
+      "label": "Olhar os produtos",
+      "steve_anim": "look"
+     }
+    ]
+   }
+  },
+  {
+   "id": "geladeira",
+   "name": "Geladeira de laticínios",
+   "type": "interactive",
+   "render_layer": "sorted",
+   "sprite": {
+    "file": "mercado/geladeira.png",
+    "frame_size": [
+     48,
+     46
+    ],
+    "frames": 2
+   },
+   "position": {
+    "x": 96,
+    "y": 18
+   },
+   "sort_y": 64,
+   "collision": {
+    "x": 0,
+    "y": 34,
+    "w": 48,
+    "h": 12
+   },
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default",
+   "interaction": {
+    "hitbox": {
+     "x": 0,
+     "y": 40,
+     "w": 48,
+     "h": 34
+    },
+    "facing": "up",
+    "stand_point": {
+     "x": 120,
+     "y": 76
+    },
+    "actions": [
+     {
+      "name": "pegar",
+      "label": "Pegar um produto",
+      "steve_anim": "interact",
+      "animation": "geladeira_pegar"
+     },
+     {
+      "name": "olhar",
+      "label": "Olhar os produtos",
+      "steve_anim": "look"
+     }
+    ]
+   }
+  },
+  {
+   "id": "balcao_padaria",
+   "name": "Balcão da padaria",
+   "type": "interactive",
+   "render_layer": "sorted",
+   "sprite": {
+    "file": "mercado/padaria.png",
+    "frame_size": [
+     56,
+     40
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 150,
+    "y": 24
+   },
+   "sort_y": 64,
+   "collision": {
+    "x": 0,
+    "y": 26,
+    "w": 56,
+    "h": 14
+   },
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default",
+   "interaction": {
+    "hitbox": {
+     "x": 0,
+     "y": 34,
+     "w": 56,
+     "h": 34
+    },
+    "facing": "up",
+    "stand_point": {
+     "x": 178,
+     "y": 76
+    },
+    "actions": [
+     {
+      "name": "pegar",
+      "label": "Pegar um produto",
+      "steve_anim": "interact"
+     },
+     {
+      "name": "olhar",
+      "label": "Olhar os produtos",
+      "steve_anim": "look"
+     }
+    ]
+   }
+  },
+  {
+   "id": "gondola",
+   "name": "Gôndola de doces e café",
+   "type": "interactive",
+   "render_layer": "sorted",
+   "sprite": {
+    "file": "mercado/gondola.png",
+    "frame_size": [
+     64,
+     30
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 100,
+    "y": 104
+   },
+   "sort_y": 134,
+   "collision": {
+    "x": 0,
+    "y": 12,
+    "w": 64,
+    "h": 18
+   },
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default",
+   "interaction": {
+    "hitbox": {
+     "x": 0,
+     "y": 20,
+     "w": 64,
+     "h": 30
+    },
+    "facing": "up",
+    "stand_point": {
+     "x": 132,
+     "y": 146
+    },
+    "actions": [
+     {
+      "name": "pegar",
+      "label": "Pegar um produto",
+      "steve_anim": "interact"
+     },
+     {
+      "name": "olhar",
+      "label": "Olhar os produtos",
+      "steve_anim": "look"
+     }
+    ]
+   }
+  },
+  {
+   "id": "banca_hortifruti",
+   "name": "Banca do hortifrúti",
+   "type": "interactive",
+   "render_layer": "sorted",
+   "sprite": {
+    "file": "mercado/banca.png",
+    "frame_size": [
+     48,
+     34
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 22,
+    "y": 100
+   },
+   "sort_y": 134,
+   "collision": {
+    "x": 0,
+    "y": 14,
+    "w": 48,
+    "h": 20
+   },
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default",
+   "interaction": {
+    "hitbox": {
+     "x": 0,
+     "y": 24,
+     "w": 48,
+     "h": 28
+    },
+    "facing": "up",
+    "stand_point": {
+     "x": 46,
+     "y": 146
+    },
+    "actions": [
+     {
+      "name": "pegar",
+      "label": "Pegar um produto",
+      "steve_anim": "interact"
+     },
+     {
+      "name": "olhar",
+      "label": "Olhar os produtos",
+      "steve_anim": "look"
+     }
+    ]
+   }
+  },
+  {
+   "id": "caixa",
+   "name": "Caixa (Dona Cida)",
+   "type": "interactive",
+   "render_layer": "sorted",
+   "sprite": {
+    "file": "mercado/caixa.png",
+    "frame_size": [
+     64,
+     56
+    ],
+    "frames": 8
+   },
+   "position": {
+    "x": 168,
+    "y": 130
+   },
+   "sort_y": 186,
+   "collision": {
+    "x": 0,
+    "y": 26,
+    "w": 64,
+    "h": 30
+   },
+   "states": {
+    "livre": {
+     "animation": "caixa_livre"
+    },
+    "passando": {
+     "animation": "caixa_passando"
+    }
+   },
+   "default_state": "livre",
+   "interaction": {
+    "hitbox": {
+     "x": -4,
+     "y": 50,
+     "w": 50,
+     "h": 22
+    },
+    "facing": "up",
+    "stand_point": {
+     "x": 186,
+     "y": 197
+    },
+    "actions": [
+     {
+      "name": "passar",
+      "label": "Passar as compras",
+      "from": "livre",
+      "to": "passando",
+      "steve_anim": "interact"
+     },
+     {
+      "name": "encerrar",
+      "label": "Pagar",
+      "from": "passando",
+      "to": "livre",
+      "steve_anim": "interact",
+      "fx": {
+       "anim": "fx_heart",
+       "x": 44,
+       "y": -8
+      }
+     },
+     {
+      "name": "cumprimentar",
+      "label": "Cumprimentar a Dona Cida",
+      "steve_anim": "interact"
+     }
+    ]
+   }
+  },
+  {
+   "id": "porta_mercado",
+   "name": "Porta automática",
+   "type": "interactive",
+   "render_layer": "wall_mounted",
+   "sprite": {
+    "file": "mercado/porta.png",
+    "frame_size": [
+     32,
+     16
+    ],
+    "frames": 4
+   },
+   "position": {
+    "x": 112,
+    "y": 208
+   },
+   "sort_y": 0,
+   "collision": {
+    "by_state": {
+     "closed": {
+      "x": 0,
+      "y": 0,
+      "w": 32,
+      "h": 16
+     },
+     "open": null
+    }
+   },
+   "states": {
+    "closed": {
+     "frame": 0
+    },
+    "open": {
+     "frame": 3
+    }
+   },
+   "default_state": "closed",
+   "interaction": {
+    "hitbox": {
+     "x": -8,
+     "y": -24,
+     "w": 48,
+     "h": 28
+    },
+    "facing": "down",
+    "stand_point": {
+     "x": 128,
+     "y": 196
+    },
+    "actions": [
+     {
+      "name": "open",
+      "label": "Abrir",
+      "from": "closed",
+      "to": "open",
+      "animation": "porta_mercado_abrir"
+     },
+     {
+      "name": "close",
+      "label": "Fechar",
+      "from": "open",
+      "to": "closed",
+      "animation": "porta_mercado_fechar"
+     }
+    ]
+   }
+  },
+  {
+   "id": "cestas",
+   "name": "Cestinhas",
+   "type": "decor",
+   "render_layer": "sorted",
+   "sprite": {
+    "file": "mercado/cestas.png",
+    "frame_size": [
+     18,
+     18
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 86,
+    "y": 178
+   },
+   "sort_y": 196,
+   "collision": {
+    "x": 2,
+    "y": 12,
+    "w": 14,
+    "h": 6
+   },
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default"
+  },
+  {
+   "id": "tapete_entrada",
+   "name": "Tapete da entrada",
+   "type": "decor",
+   "render_layer": "floor_decor",
+   "sprite": {
+    "file": "mercado/tapete.png",
+    "frame_size": [
+     32,
+     10
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 112,
+    "y": 196
+   },
+   "sort_y": 0,
+   "collision": null,
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default"
+  },
+  {
+   "id": "planta_fundo",
+   "name": "Planta",
+   "type": "decor",
+   "render_layer": "sorted",
+   "sprite": {
+    "file": "animations/plant_sway.png",
+    "frame_size": [
+     16,
+     24
+    ],
+    "frames": 4
+   },
+   "position": {
+    "x": 218,
+    "y": 42
+   },
+   "sort_y": 66,
+   "collision": {
+    "x": 3,
+    "y": 17,
+    "w": 10,
+    "h": 7
+   },
+   "states": {
+    "default": {
+     "animation": "plant_sway"
+    }
+   },
+   "default_state": "default"
+  },
+  {
+   "id": "planta_entrada",
+   "name": "Planta",
+   "type": "decor",
+   "render_layer": "sorted",
+   "sprite": {
+    "file": "animations/plant_sway.png",
+    "frame_size": [
+     16,
+     24
+    ],
+    "frames": 4
+   },
+   "position": {
+    "x": 20,
+    "y": 180
+   },
+   "sort_y": 204,
+   "collision": {
+    "x": 3,
+    "y": 17,
+    "w": 10,
+    "h": 7
+   },
+   "states": {
+    "default": {
+     "animation": "plant_sway"
+    }
+   },
+   "default_state": "default"
+  }
+ ],
+ "shadows": []
+}

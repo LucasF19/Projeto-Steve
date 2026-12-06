@@ -1,9 +1,11 @@
 
 from .search import pesquisar_web
 from .brain import (planejar_desenho, interpretar_memoria, interpretar_leitura,
-                    sonhar, descansar_pensando, refletir_livremente,
-                    termos_para_livros, escolher_livro_online)
-from . import livros_online
+                    sonhar, descansar_pensando, refletir_livremente, consolidar_dia,
+                    termos_para_livros, escolher_livro_online,
+                    termos_para_musicas, escolher_musica, escolher_compras)
+from . import livros_online, musicas, mercado
+from . import interior
 from .memory import registrar_livro
 from .drawing import executar_desenho
 from .reading import sincronizar_livros, ler_trecho, escolher_livro
@@ -23,9 +25,19 @@ def executar_acao(acao):
     elif tipo == "procurar_livro":
         return procurar_livro(acao.get("consulta", "").strip() or "histórias interessantes")
 
+    elif tipo == "procurar_musica":
+        return procurar_musica(acao.get("consulta", "").strip() or "músicas calmas")
+
+    elif tipo == "ir_ao_mercado":
+        return ir_ao_mercado(acao.get("consulta", "").strip())
+
     elif tipo == "dormir":
         print("\nSteve foi dormir...")
-        return sonhar()          # dict: sonho, sentimento, curiosidades, intencao
+        diario = consolidar_dia()    # antes de dormir, escreve no diário o que viveu
+        sonho = sonhar()             # dict: sonho, sentimento, curiosidades, intencao
+        if diario:
+            sonho["diario"] = diario
+        return sonho
     
     elif tipo == "revisitar_memoria":
         consulta = acao.get("consulta", "").strip()
@@ -142,3 +154,78 @@ def procurar_livro(tema):
              + (f"\n\nAs primeiras linhas: “{amostra}…”" if amostra else ""))
     url = f"{livros_online.BASE}/ebooks/{livro['id']}"
     return {"texto": texto, "fontes": [{"titulo": f"{nome} (Projeto Gutenberg)", "url": url}], "livro": nome}
+
+
+def _lista(nomes):
+    return nomes[0] if len(nomes) == 1 else ", ".join(nomes[:-1]) + " e " + nomes[-1]
+
+
+def ir_ao_mercado(desejo=""):
+    """O Steve está no mercadinho: escolhe o que levar, paga e guarda na despensa.
+    Devolve {"texto", "compras", "total", "fala_caixa", "plano"} (o corpo usa as compras para
+    andar pelas seções e passar no caixa)."""
+    print(f"\nSteve foi ao mercado: {desejo or 'dar uma volta'}")
+    escolha = escolher_compras(desejo)
+    compras, plano, fala = escolha["compras"], escolha["plano"], escolha["fala_caixa"]
+    total = mercado.total(compras)
+    mercado.guardar_compras(compras)
+
+    nomes = [p["nome"].split(" (")[0].lower() for p in compras]
+    memoria = f"Fui ao mercadinho do bairro e comprei {_lista(nomes)} ({mercado.preco(total)})."
+    if plano:
+        memoria += " " + plano
+    if fala:
+        memoria += f' No caixa, disse para a {mercado.CAIXA}: "{fala}"'
+    salvar_memoria("mercado", memoria)
+
+    texto = "Fui ao mercadinho do bairro!"
+    if desejo:
+        texto += f" Saí querendo: {desejo}."
+    if plano:
+        texto += f"\n\n{plano}"
+    texto += "\n\nNa sacolinha:\n" + "\n".join(f"• {p['nome']}  ({mercado.preco(p['preco'])})" for p in compras)
+    texto += f"\n\nTotal no caixa: {mercado.preco(total)}."
+    if fala:
+        texto += f"\n\nPara a {mercado.CAIXA}, no caixa: “{fala}”"
+    return {"texto": texto, "compras": compras, "total": total, "fala_caixa": fala, "plano": plano}
+
+
+def procurar_musica(tema):
+    """Busca músicas sobre o tema, deixa o Steve escolher uma e a coloca na playlist.
+    Devolve {"texto", "fontes", "musica"}."""
+    print(f"\nSteve está procurando músicas sobre: {tema}")
+    ja_tem = musicas.ids_na_playlist()
+    atuais = [musicas.nome(m) for m in musicas.playlist()[:15]]
+
+    candidatos, vistos, nomes = [], set(ja_tem), set()
+    for termo in termos_para_musicas(tema, atuais):
+        por_artista = {}
+        for m in musicas.buscar(termo, limite=8):
+            chave = (m["titulo"].lower(), m["artista"].lower())
+            if m["id"] in vistos or chave in nomes:        # a mesma faixa aparece em vários álbuns
+                continue
+            if por_artista.get(m["artista"], 0) >= 3:      # variedade: no máximo 3 por artista
+                continue
+            por_artista[m["artista"]] = por_artista.get(m["artista"], 0) + 1
+            vistos.add(m["id"]); nomes.add(chave); candidatos.append(m)
+        if len(candidatos) >= 10:
+            break
+    if not candidatos:
+        return {"texto": f"Procurei músicas sobre {tema}, mas não encontrei nada agora.", "fontes": []}
+
+    i, motivo = escolher_musica(tema, candidatos[:10])
+    escolhida = musicas.adicionar(candidatos[i], motivo, tema)
+    nome = musicas.nome(escolhida)
+    if escolhida.get("genero"):                    # o que ele escolhe vai formando o gosto dele
+        interior.atual().adicionar_gosto(f"música {escolhida['genero']}", forca=0.5)
+    salvar_memoria("musica", f"Adicionei '{nome}' à minha playlist ao procurar músicas sobre {tema}. {motivo}")
+
+    detalhes = ", ".join(x for x in (escolhida.get("album"), escolhida.get("ano"), escolhida.get("genero")) if x)
+    texto = (f"Adicionei '{nome}' à minha playlist.\n\n{motivo}"
+             + (f"\n\n({detalhes})" if detalhes else "")
+             + (f"\n\nAgora são {n} músicas na playlist." if (n := len(musicas.playlist())) > 1
+                else "\n\nÉ a primeira música da minha playlist!"))
+    fontes = [{"titulo": f"{nome} (YouTube)", "url": escolhida["youtube"]}]
+    if escolhida.get("url"):
+        fontes.append({"titulo": f"{nome} (Apple Music)", "url": escolhida["url"]})
+    return {"texto": texto, "fontes": fontes, "musica": escolhida}

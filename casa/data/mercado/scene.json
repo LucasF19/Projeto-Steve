@@ -1,0 +1,135 @@
+{
+ "name": "Mercadinho do bairro",
+ "tile": 16,
+ "size": {
+  "w": 256,
+  "h": 224
+ },
+ "scale_hint": 3,
+ "spawn": {
+  "x": 128,
+  "y": 196,
+  "facing": "up"
+ },
+ "herda_animacoes": true,
+ "static_collision": [
+  {
+   "id": "wall_north",
+   "x": 0,
+   "y": 0,
+   "w": 256,
+   "h": 50
+  },
+  {
+   "id": "wall_west",
+   "x": 0,
+   "y": 0,
+   "w": 16,
+   "h": 224
+  },
+  {
+   "id": "wall_east",
+   "x": 240,
+   "y": 0,
+   "w": 16,
+   "h": 224
+  },
+  {
+   "id": "wall_south_left",
+   "x": 0,
+   "y": 208,
+   "w": 112,
+   "h": 16
+  },
+  {
+   "id": "wall_south_right",
+   "x": 144,
+   "y": 208,
+   "w": 112,
+   "h": 16
+  }
+ ],
+ "background": [
+  {
+   "id": "floor",
+   "sprite": "background/mercado_floor.png",
+   "z": "floor"
+  },
+  {
+   "id": "walls",
+   "sprite": "background/mercado_walls.png",
+   "z": "walls"
+  }
+ ],
+ "render_order": [
+  "sky",
+  "floor",
+  "walls",
+  "shadows",
+  "floor_decor",
+  "wall_mounted",
+  "sorted",
+  "overhead",
+  "lighting",
+  "hud"
+ ],
+ "windows": [
+  {
+   "id": "janela_mercado",
+   "hole": [
+    206,
+    8,
+    28,
+    22
+   ],
+   "vista_x": 16
+  }
+ ],
+ "sky": {
+  "day": {
+   "sky": "background/sky_day.png",
+   "clouds": "animations/window_clouds_day.png",
+   "scenery_anim": "window_scenery_day"
+  },
+  "dusk": {
+   "sky": "background/sky_dusk.png",
+   "clouds": "animations/window_clouds_dusk.png",
+   "scenery_anim": "window_scenery_dusk"
+  },
+  "night": {
+   "sky": "background/sky_night.png",
+   "clouds": "animations/window_clouds_night.png",
+   "scenery_anim": "window_scenery_night"
+  }
+ },
+ "clouds": {
+  "speed_px_per_s": 1.5,
+  "size": [
+   88,
+   10
+  ],
+  "y": 3
+ },
+ "secoes": {
+  "hortifruti": {
+   "nome": "Hortifrúti",
+   "objeto": "banca_hortifruti"
+  },
+  "mercearia": {
+   "nome": "Mercearia",
+   "objeto": "prateleira_mercearia"
+  },
+  "laticinios": {
+   "nome": "Frios e laticínios",
+   "objeto": "geladeira"
+  },
+  "padaria": {
+   "nome": "Padaria",
+   "objeto": "balcao_padaria"
+  },
+  "doces": {
+   "nome": "Doces e café",
+   "objeto": "gondola"
+  }
+ }
+}

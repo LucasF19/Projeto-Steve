@@ -48,10 +48,11 @@ def draw_sky(canvas, world, A):
     a, b, t = world.sky_blend()
     for win in world.scene['windows']:
         x, y, w, h = win['hole']
+        vx = -win.get('vista_x', 0)          # janela estreita: qual parte da paisagem aparece
         surf = pygame.Surface((w, h)).convert()
-        surf.blit(A.img(f'background/sky_{a}.png'), (0, 0))
+        surf.blit(A.img(f'background/sky_{a}.png'), (vx, 0))
         if t > 0.01:
-            sb = A.img(f'background/sky_{b}.png').copy(); sb.set_alpha(int(255 * t)); surf.blit(sb, (0, 0))
+            sb = A.img(f'background/sky_{b}.png').copy(); sb.set_alpha(int(255 * t)); surf.blit(sb, (vx, 0))
         for kind, wt in ((a, 1 - t), (b, t)):
             if wt < 0.01:
                 continue
@@ -61,7 +62,7 @@ def draw_sky(canvas, world, A):
                 layer.blit(clouds, (-ox + k * clouds.get_width(), world.scene['clouds']['y']))
             an = world.anims[world.scene['sky'][kind]['scenery_anim']]
             idx = an['frames'][int(world.t * an['fps']) % len(an['frames'])]
-            layer.blit(A.frame(an['sheet'], idx, an['frame_size']), (0, 0))
+            layer.blit(A.frame(an['sheet'], idx, an['frame_size']), (vx, 0))
             layer.set_alpha(int(255 * wt)); surf.blit(layer, (0, 0))
         canvas.blit(surf, (x, y))
 
@@ -90,7 +91,24 @@ def draw_steve(canvas, world, steve, A):
         canvas.blit(A.img(cfg['shadow']), (x - 6, y - 3))
     an, idx = steve.frame(); row = cfg['animations'][an]['row']
     (cw, ch), (ax, ay) = cfg['cell'], cfg['anchor']
+    sacola = getattr(steve, 'sacola', None)
+    if sacola is not None and steve.facing == 'up':          # de costas: a sacola fica atrás dele
+        draw_sacola(canvas, steve, A, x, y)
     canvas.blit(A.img(cfg['sheet']), (x - ax, y - ay), pygame.Rect(idx * cw, row * ch, cw, ch))
+    if sacola is not None and steve.facing != 'up':
+        draw_sacola(canvas, steve, A, x, y)
+
+
+SACOLA_POS = {'down': (4, -15), 'up': (-12, -16), 'left': (-4, -14), 'right': (-7, -14)}
+
+
+def draw_sacola(canvas, steve, A, x, y):
+    """A sacolinha de compras: enche conforme ele pega os produtos (4 quadros 11x12)."""
+    n = len(steve.sacola)
+    k = 0 if n == 0 else 1 if n <= 2 else 2 if n <= 4 else 3
+    dx, dy = SACOLA_POS.get(steve.facing, (4, -15))
+    balanco = 1 if steve.anim.startswith('walk') and int(steve.t * 10) % 2 else 0
+    canvas.blit(A.img('mercado/sacola.png'), (x + dx, y + dy + balanco), pygame.Rect(k * 11, 0, 11, 12))
 
 
 def draw_scene(canvas, world, steve, A, debug=False):

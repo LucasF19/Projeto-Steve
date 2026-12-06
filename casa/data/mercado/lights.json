@@ -1,0 +1,160 @@
+{
+ "description": "Mercadinho: luz de dentro quase constante (as lâmpadas ficam sempre acesas).",
+ "masks": {
+  "soft": "lighting/light_radial_soft.png",
+  "banded": "lighting/light_radial_banded.png",
+  "mask_size": 128
+ },
+ "ambient_keyframes": [
+  [
+   0,
+   [
+    196,
+    200,
+    214
+   ]
+  ],
+  [
+   6,
+   [
+    196,
+    200,
+    214
+   ]
+  ],
+  [
+   8,
+   [
+    240,
+    238,
+    232
+   ]
+  ],
+  [
+   17.5,
+   [
+    240,
+    238,
+    232
+   ]
+  ],
+  [
+   19.5,
+   [
+    204,
+    200,
+    210
+   ]
+  ],
+  [
+   24,
+   [
+    196,
+    200,
+    214
+   ]
+  ]
+ ],
+ "sky_keyframes": [
+  [
+   0,
+   "night"
+  ],
+  [
+   5,
+   "night"
+  ],
+  [
+   6.5,
+   "dusk"
+  ],
+  [
+   8,
+   "day"
+  ],
+  [
+   17,
+   "day"
+  ],
+  [
+   18.5,
+   "dusk"
+  ],
+  [
+   20.5,
+   "night"
+  ],
+  [
+   24,
+   "night"
+  ]
+ ],
+ "lights": [
+  {
+   "id": "teto_1",
+   "position": {
+    "x": 64,
+    "y": 112
+   },
+   "radius": 80,
+   "color": [
+    255,
+    248,
+    232
+   ],
+   "intensity": 0.35,
+   "mask": "soft"
+  },
+  {
+   "id": "teto_2",
+   "position": {
+    "x": 192,
+    "y": 112
+   },
+   "radius": 80,
+   "color": [
+    255,
+    248,
+    232
+   ],
+   "intensity": 0.35,
+   "mask": "soft"
+  },
+  {
+   "id": "teto_3",
+   "position": {
+    "x": 128,
+    "y": 176
+   },
+   "radius": 70,
+   "color": [
+    255,
+    248,
+    232
+   ],
+   "intensity": 0.3,
+   "mask": "soft"
+  },
+  {
+   "id": "geladeira_luz",
+   "position": {
+    "x": 120,
+    "y": 42
+   },
+   "radius": 34,
+   "color": [
+    150,
+    210,
+    255
+   ],
+   "intensity": 0.55,
+   "mask": "soft"
+  }
+ ],
+ "beams": [],
+ "beam_intensity_by_sky": {
+  "day": 1.0,
+  "dusk": 0.7,
+  "night": 0.45
+ }
+}

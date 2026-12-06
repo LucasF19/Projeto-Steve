@@ -1,15 +1,19 @@
 import json
+import re
 import requests
 from collections import Counter
 
 from .personality import STEVE
+from . import interior as _interior
+from . import mercado as _mercado
 from .memory import (
     recuperar_memorias,
     salvar_memoria,
     buscar_memorias,
     recuperar_decisoes,
     recuperar_por_tipo,
-    listar_livros
+    listar_livros,
+    memorias_desde
 )
 
 try:
@@ -31,7 +35,9 @@ ACOES_VALIDAS = {
     "pesquisar",
     "desenhar",
     "revisitar_memoria",
-    "ler"
+    "ler",
+    "procurar_musica",
+    "ir_ao_mercado",
 }
 
 def contexto_steve():
@@ -42,10 +48,79 @@ def contexto_steve():
         STEVE.get("personalidade", ""),
         STEVE.get("motivacoes", ""),
         STEVE.get("comportamento", ""),
-        STEVE.get("motivacao_para_explorar", "")
+        STEVE.get("motivacao_para_explorar", ""),
+        _interior.atual().descrever_gostos()      # o que ele foi descobrindo sobre si mesmo
     ]
 
     return "\n\n".join(str(parte) for parte in partes if parte)
+
+
+def lembranca_longa(dias=2):
+    """As últimas páginas do diário (escritas antes de dormir): a memória de longo prazo."""
+    paginas = list(reversed(recuperar_por_tipo("diario", dias)))
+    if not paginas:
+        return "Você ainda não escreveu nada no seu diário."
+    return "\n    ".join(" ".join(str(p).split())[:900] for p in paginas)
+
+
+def como_estou():
+    """Humor e projeto do momento, para os prompts."""
+    return _interior.atual().descrever()
+
+
+def _nota(valor):
+    try:
+        return max(-5.0, min(5.0, float(valor)))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _texto(valor):
+    return valor.strip() if isinstance(valor, str) else ""
+
+
+def _campos_projeto():
+    """Pedaço do JSON que deixa o Steve propor um projeto (só quando ainda não tem um)."""
+    if _interior.atual().tem_projeto():
+        return ""
+    return """,
+        "projeto": {
+            "titulo": "um projeto para os próximos dias, SE surgir vontade de verdade (ex.: entender como os vulcões funcionam; fazer uma série de desenhos de aves). Deixe vazio se não tiver.",
+            "motivo": "por que isso te chama",
+            "atividades": ["as atividades que fariam o projeto avançar, entre: pesquisar, ler, procurar_livro, procurar_musica, desenhar, refletir, revisitar_memoria"],
+            "palavras_chave": ["2 a 5 palavras do assunto"]
+        }"""
+
+
+def _aplicar_interior(r, motivo):
+    """Guarda o que uma reflexão/sonho revelou: sentimento, gosto, opinião, projeto novo."""
+    it = _interior.atual()
+    sentimento = _texto(r.get("sentimento"))
+    if sentimento:
+        it.sentir(sentimento, _nota(r.get("nota_sentimento")), motivo)
+
+    gosto = _texto(r.get("gosto"))
+    if gosto and it.adicionar_gosto(gosto):
+        salvar_memoria("gosto", f"Percebi que gosto de: {gosto}")
+
+    opiniao = _texto(r.get("opiniao"))
+    if opiniao and it.adicionar_opiniao(opiniao):
+        salvar_memoria("opiniao", opiniao)
+
+    projeto = r.get("projeto")
+    if isinstance(projeto, dict) and _texto(projeto.get("titulo")):
+        atividades = projeto.get("atividades") if isinstance(projeto.get("atividades"), list) else []
+        palavras = projeto.get("palavras_chave") if isinstance(projeto.get("palavras_chave"), list) else []
+        if it.definir_projeto(projeto["titulo"], _texto(projeto.get("motivo")), atividades, palavras):
+            salvar_memoria("projeto", f"Comecei um projeto: {_texto(projeto['titulo'])}. "
+                                      f"{_texto(projeto.get('motivo'))}".strip())
+
+
+# Tempo máximo SEM receber nada do Ollama (carregando o modelo, fila de pedidos...).
+# Com streaming, uma resposta longa (como um desenho) pode levar o tempo que for:
+# o limite só vale para o silêncio entre um pedaço e outro.
+TEMPO_CONEXAO = 10
+TEMPO_SEM_RESPOSTA = 900
 
 
 def consultar_ia(
@@ -64,7 +139,7 @@ def consultar_ia(
             }
         ],
         "think": False,
-        "stream": False,
+        "stream": True,
         "options": {
             "num_predict": num_predict,
             "temperature": temperatura
@@ -74,15 +149,26 @@ def consultar_ia(
     if formato_json:
         dados["format"] = "json"
 
-    resposta = requests.post(
+    partes = []
+    with requests.post(
         OLLAMA_URL,
         json=dados,
-        timeout=500
-    )
+        stream=True,
+        timeout=(TEMPO_CONEXAO, TEMPO_SEM_RESPOSTA)
+    ) as resposta:
+        resposta.raise_for_status()
 
-    resposta.raise_for_status()
+        for linha in resposta.iter_lines():
+            if not linha:
+                continue
+            pedaco = json.loads(linha)
+            if pedaco.get("error"):
+                raise RuntimeError(f"Ollama: {pedaco['error']}")
+            partes.append(pedaco.get("message", {}).get("content", ""))
+            if pedaco.get("done"):
+                break
 
-    return resposta.json()["message"]["content"]
+    return "".join(partes)
 
 
 def extrair_json(resposta):
@@ -101,6 +187,38 @@ def extrair_json(resposta):
         raise ValueError("A resposta JSON não é um objeto.")
 
     return resultado
+
+
+def recuperar_elementos(resposta):
+    """Se a resposta do desenho veio cortada, aproveita os elementos completos."""
+    inicio = resposta.find("[", resposta.find('"elementos"'))
+    if inicio == -1:
+        return []
+    decodificador = json.JSONDecoder()
+    elementos = []
+    i = inicio + 1
+    while i < len(resposta):
+        while i < len(resposta) and resposta[i] in " \t\r\n,":
+            i += 1
+        if i >= len(resposta) or resposta[i] != "{":
+            break
+        try:
+            obj, i = decodificador.raw_decode(resposta, i)
+        except json.JSONDecodeError:
+            break
+        if isinstance(obj, dict):
+            elementos.append(obj)
+    return elementos
+
+
+def _campo_texto(resposta, campo):
+    achado = re.search(rf'"{campo}"\s*:\s*"((?:[^"\\]|\\.)*)"', resposta)
+    if not achado:
+        return ""
+    try:
+        return json.loads(f'"{achado.group(1)}"')
+    except json.JSONDecodeError:
+        return achado.group(1)
 
 
 def montar_historico(limite=6):
@@ -152,56 +270,42 @@ def extrair_assuntos(texto):
 
 
 def consultar_propria_memoria(texto, limite=5):
-    assuntos = extrair_assuntos(texto)
-    encontrados = []
+    """O que o Steve já sabe e já viveu sobre o assunto do texto.
 
-    if buscar_conhecimentos and assuntos:
+    Junta os conhecimentos registrados nas pesquisas com as lembranças mais
+    relacionadas (busca por relevância, que acha plurais e variações), pulando
+    as lembranças mais recentes, que já aparecem no prompt de qualquer jeito.
+    """
+    assuntos = extrair_assuntos(texto)
+    if not assuntos:
+        return "Nenhum conhecimento ou memória relacionada foi encontrado."
+
+    partes = []
+
+    if buscar_conhecimentos:
         try:
-            encontrados = buscar_conhecimentos(assuntos, limite=limite)
+            for assunto, pergunta, resposta, *_ in buscar_conhecimentos(assuntos, limite=3):
+                partes.append(
+                    f"Assunto: {assunto}\n"
+                    f"    Pergunta anterior: {pergunta}\n"
+                    f"    Conclusão já registrada: {resposta}"
+                )
         except Exception as erro:
             print(f"Erro ao buscar conhecimentos: {erro}")
 
-    if encontrados:
-        partes = []
-        for item in encontrados:
-            assunto, pergunta, resposta, *resto = item
-            partes.append(
-                f"Assunto: {assunto}\
-"
-                f"Pergunta anterior: {pergunta}\
-"
-                f"Conclusão já registrada: {resposta}"
-            )
-        return "\
-\
-".join(partes)
+    try:
+        memorias = buscar_memorias(assuntos, limite=limite, ignorar_recentes=6)
+    except Exception as erro:
+        print(f"Erro ao consultar memória antiga: {erro}")
+        memorias = []
 
-    termos = [t.strip() for t in assuntos.split(",") if len(t.strip()) > 2]
-    memorias = []
+    for tipo, conteudo, data in memorias[:max(2, limite - len(partes))]:
+        partes.append(f"Lembrança ({tipo}, {data}): {' '.join(str(conteudo).split())[:600]}")
 
-    for termo in termos[:5]:
-        try:
-            resultados = buscar_memorias(termo, limite=2)
-            memorias.extend(resultados)
-        except Exception as erro:
-            print(f"Erro ao consultar memória antiga: {erro}")
-
-    unicas = []
-    vistos = set()
-    for memoria in memorias:
-        chave = tuple(memoria)
-        if chave not in vistos:
-            vistos.add(chave)
-            unicas.append(memoria)
-
-    if not unicas:
+    if not partes:
         return "Nenhum conhecimento ou memória relacionada foi encontrado."
 
-    return "\
-".join(
-        f"Tipo: {tipo} | Data: {data} | Conteúdo: {conteudo[:700]}"
-        for tipo, conteudo, data in unicas[:limite]
-    )
+    return "\n    ".join(partes)
 
 
 def registrar_conhecimento_da_pesquisa(consulta, conclusao):
@@ -254,18 +358,32 @@ def registrar_conhecimento_da_pesquisa(consulta, conclusao):
         print(f"Não foi possível registrar o conhecimento: {erro}")
 
 
-def pensar(mensagem):
+def pensar(mensagem, contexto="", conversa_recente=""):
+    """Responde ao Lucas. contexto: o que está acontecendo na casa agora;
+    conversa_recente: as últimas falas desta conversa."""
     historico = montar_historico()
     memoria_relevante = consultar_propria_memoria(mensagem)
 
     prompt = f"""
     {contexto_steve()}
 
+    {contexto}
+
+    COMO VOCÊ ESTÁ:
+    {como_estou()}
+
+    Do seu diário (os últimos dias):
+    {lembranca_longa()}
+
     Suas lembranças recentes:
     {historico}
 
     CONHECIMENTOS ANTERIORES RELACIONADOS AO ASSUNTO:
     {memoria_relevante}
+
+    O Lucas está conversando com você agora.
+    Seu humor pode aparecer no jeito de falar, sem exagero.
+    {("Conversa até aqui:" + chr(10) + conversa_recente) if conversa_recente else ""}
 
     Lucas acabou de dizer:
     {mensagem}
@@ -356,6 +474,12 @@ DESCRICAO_ACOES = {
     "procurar_livro": ("procurar_livro: procurar na internet um livro gratuito (clássicos do Projeto Gutenberg) "
                        "sobre algo que te interessa e trazê-lo para a sua estante, para ler com calma depois. "
                        "Escreva na consulta o tema ou o tipo de livro que quer (ex.: contos, poesia, viagens, animais)."),
+    "procurar_musica": ("procurar_musica: procurar músicas na internet e adicionar uma à sua playlist, "
+                        "para ouvir no toca-discos. Escreva na consulta o estilo, o clima, o artista ou o tema "
+                        "que quer ouvir (ex.: bossa nova, jazz calmo, músicas sobre o mar)."),
+    "ir_ao_mercado": ("ir_ao_mercado: sair de casa e ir a pé até o mercadinho do bairro, escolher coisas para a "
+                      "despensa (frutas, pão, ingredientes para uma receita...) e passar no caixa, onde trabalha a "
+                      f"{_mercado.CAIXA}, uma capivara simpática. Bom para tomar um ar e variar a rotina."),
 }
 
 
@@ -374,19 +498,34 @@ def decidir(contexto_mundo="", necessidades=None):
         f"- {livro[1]}" + (" (já começou)" if livro[2] > 0 else "") for livro in livros
     ) or "Nenhum livro disponível."
 
-    disponiveis = {"refletir", "pesquisar", "desenhar", "descansar", "dormir", "procurar_livro"}
+    disponiveis = {"refletir", "pesquisar", "desenhar", "descansar", "dormir", "procurar_livro", "procurar_musica"}
     if "revisitar_memoria" not in decisoes_recentes:
         disponiveis.add("revisitar_memoria")
     if livros:
         disponiveis.add("ler")
 
-    acoes_disponiveis = nec.acoes_possiveis(disponiveis, livros_pendentes=len(livros))
+    intencoes = recuperar_por_tipo("intencao", 1)
+    intencao = intencoes[0] if intencoes else "Nenhuma intenção registrada."
+    if _mercado.aberto(nec.hora_atual()):
+        disponiveis.add("ir_ao_mercado")
+
+    interior = _interior.atual()
+    bonus = interior.bonus_atividades()
+    # despensa vazia ou vontade de sair ("ir ao mercado", "dar uma volta lá fora") puxam para o mercado
+    bonus["ir_ao_mercado"] = bonus.get("ir_ao_mercado", 0) + _mercado.vontade(intencao)
+    acoes_disponiveis = nec.acoes_possiveis(disponiveis, livros_pendentes=len(livros), bonus=bonus)
     descricao_acoes = "\n    ".join("- " + DESCRICAO_ACOES[a] for a in acoes_disponiveis)
 
     saturados = nec.assuntos_saturados()
     novas_ideias = sementes(3, evitar=saturados)
-    intencoes = recuperar_por_tipo("intencao", 1)
-    intencao = intencoes[0] if intencoes else "Nenhuma intenção registrada."
+
+    secao_projeto = ""
+    if interior.tem_projeto():
+        secao_projeto = """
+    Você tem um projeto em andamento. Se alguma das atividades disponíveis fizer
+    ele avançar, considere escolhê-la (e escreva na consulta algo ligado ao projeto).
+    Mas não é obrigatório: se estiver com vontade de outra coisa, siga sua vontade.
+    """
 
     secao_pesquisa = ""
     if "pesquisar" in acoes_disponiveis:
@@ -407,6 +546,26 @@ def decidir(contexto_mundo="", necessidades=None):
     {estante}
     Se escolher ler, escreva o título na consulta (ou deixe vazia para continuar o livro atual).
     """ if "ler" in acoes_disponiveis else ""
+    secao_musica = ""
+    if "procurar_musica" in acoes_disponiveis:
+        from .musicas import playlist, nome
+        lista_musicas = playlist()
+        ultimas = "\n    ".join("- " + nome(m) for m in lista_musicas[:6]) or "Ainda vazia."
+        secao_musica = f"""
+    Sua playlist ({len(lista_musicas)} músicas). As últimas que você adicionou:
+    {ultimas}
+    Se escolher procurar_musica, escreva na consulta o estilo, clima ou artista que quer ouvir
+    (algo diferente das últimas músicas).
+    """
+
+    secao_mercado = ""
+    if "ir_ao_mercado" in acoes_disponiveis:
+        secao_mercado = f"""
+    Sua despensa em casa: {_mercado.descrever_despensa()}.
+    O mercadinho fica aberto das {_mercado.ABRE}h às {_mercado.FECHA}h.
+    Se escolher ir_ao_mercado, escreva na consulta o que quer comprar ou preparar
+    (ex.: ingredientes para um bolo, frutas para a semana, um lanche).
+    """
 
     prompt = f"""
     {contexto_steve()}
@@ -415,9 +574,14 @@ def decidir(contexto_mundo="", necessidades=None):
 
     COMO VOCÊ ESTÁ SE SENTINDO AGORA:
     {nec.descrever()}
+    {como_estou()}
 
     O QUE VOCÊ TINHA EM MENTE FAZER (intenção mais recente):
     {intencao}
+    {secao_projeto}
+
+    Do seu diário (o que viveu nos últimos dias):
+    {lembranca_longa()}
 
     Suas lembranças recentes:
     {historico}
@@ -438,6 +602,8 @@ def decidir(contexto_mundo="", necessidades=None):
     {descricao_acoes}
     {secao_pesquisa}
     {secao_leitura}
+    {secao_musica}
+    {secao_mercado}
     Se escolher procurar_livro, escreva na consulta o tema ou tipo de livro que quer encontrar.
     Se escolher revisitar_memoria, escreva na consulta o assunto que quer recordar.
     Para as outras atividades, deixe a consulta vazia.
@@ -469,7 +635,7 @@ def decidir(contexto_mundo="", necessidades=None):
         if tipo not in acoes_disponiveis:
             raise ValueError(f"Ação indisponível agora: {tipo}")
 
-        if tipo in {"pesquisar", "revisitar_memoria", "ler", "procurar_livro"}:
+        if tipo in {"pesquisar", "revisitar_memoria", "ler", "procurar_livro", "procurar_musica", "ir_ao_mercado"}:
             if not isinstance(consulta, str):
                 consulta = ""
         else:
@@ -490,6 +656,55 @@ def decidir(contexto_mundo="", necessidades=None):
         tipo = next((a for a in acoes_disponiveis if a not in {"pesquisar", "revisitar_memoria"}), "refletir")
         salvar_memoria("decisao", tipo)
         return {"pensamento": "Não sei bem o que quero... vou seguir o que estou sentindo.", "tipo": tipo, "consulta": ""}
+
+
+def escolher_compras(desejo=""):
+    """No mercadinho: o Steve escolhe o que colocar na sacolinha (ids do catálogo de steve/mercado.py).
+    Devolve {"compras": [produto, ...], "plano", "fala_caixa"}. Se o Ollama falhar, ele pega
+    o que combina com o desejo e o que falta em casa (as compras não podem deixar de acontecer:
+    o corpo dele está no mercado esperando)."""
+    prompt = f"""
+    {contexto_steve()}
+
+    COMO VOCÊ ESTÁ:
+    {como_estou()}
+
+    Você saiu de casa e está no mercadinho do bairro, com uma sacolinha de compras.
+    A {_mercado.CAIXA}, uma capivara simpática de avental verde, trabalha no caixa.
+
+    O que você queria quando saiu de casa: {desejo or "nada específico: só tomar um ar e ver o que tem"}
+    Sua despensa em casa: {_mercado.descrever_despensa()}
+
+    PRODUTOS À VENDA (id, nome e preço):
+    {_mercado.catalogo_texto()}
+
+    Escolha de {_mercado.MIN_ITENS} a {_mercado.MAX_ITENS} produtos que façam sentido juntos:
+    uma receita, um lanche, o que está faltando em casa. Use exatamente os ids da lista.
+
+    Responda exclusivamente em JSON válido:
+
+    {{
+        "plano": "o que você vai fazer com as compras, em uma ou duas frases, na primeira pessoa",
+        "itens": ["id", "id", "id"],
+        "fala_caixa": "uma frase curta e simpática que você diz para a {_mercado.CAIXA} no caixa",
+        "sentimento": "uma palavra sobre como você se sente passeando",
+        "nota_sentimento": 0
+    }}
+    (nota_sentimento: de -5, muito mal, a 5, muito bem)
+    """
+    plano, fala, compras = "", "", []
+    try:
+        r = extrair_json(consultar_ia(prompt, formato_json=True, num_predict=400, temperatura=0.8))
+        plano, fala = _texto(r.get("plano")), _texto(r.get("fala_caixa"))
+        if isinstance(r.get("itens"), list):
+            compras = _mercado.montar_compras(r["itens"])
+        _aplicar_interior({"sentimento": r.get("sentimento"), "nota_sentimento": r.get("nota_sentimento")},
+                          "passeando no mercadinho")
+    except Exception as erro:                       # sem cérebro, as compras acontecem do mesmo jeito
+        print(f"Erro ao escolher as compras: {erro}")
+    if len(compras) < _mercado.MIN_ITENS:
+        compras = _mercado.montar_compras([p["id"] for p in compras + _mercado.sortear_compras(desejo)])
+    return {"compras": compras, "plano": plano, "fala_caixa": fala}
 
 
 def _lembrancas_variadas(limite=8):
@@ -527,17 +742,19 @@ def sonhar():
     - de 1 a 3 perguntas novas sobre o mundo, de preferência sobre assuntos
       DIFERENTES do que você vinha pesquisando (inspiradas nos elementos do sonho);
     - uma intenção simples para quando acordar (o que gostaria de fazer).
+    {"- se o sonho despertar vontade de verdade, um projeto para os próximos dias." if not _interior.atual().tem_projeto() else ""}
 
     Responda exclusivamente em JSON:
     {{
         "sonho": "...",
         "sentimento": "...",
+        "nota_sentimento": numero de -5 (acordou muito mal) a 5 (acordou muito bem),
         "curiosidades": ["...", "..."],
-        "intencao": "..."
+        "intencao": "..."{_campos_projeto()}
     }}
     """
     try:
-        r = extrair_json(consultar_ia(prompt, formato_json=True, num_predict=600, temperatura=1.0))
+        r = extrair_json(consultar_ia(prompt, formato_json=True, num_predict=800, temperatura=1.0))
     except (ValueError, json.JSONDecodeError) as erro:
         print(f"Erro ao sonhar: {erro}")
         r = {}
@@ -545,6 +762,9 @@ def sonhar():
     sentimento = str(r.get("sentimento") or "descansado").strip()
     curiosidades = [c.strip() for c in r.get("curiosidades", []) if isinstance(c, str) and c.strip()][:3]
     intencao = str(r.get("intencao") or "").strip()
+
+    _interior.atual().acordar(sentimento, _nota(r.get("nota_sentimento")))
+    _aplicar_interior({"projeto": r.get("projeto")}, "o sonho desta noite")
 
     salvar_memoria("sonho", f"{sonho}\nSentimento ao acordar: {sentimento}")
     if curiosidades:
@@ -566,6 +786,9 @@ def descansar_pensando():
     Coisas que aconteceram recentemente:
     {_lembrancas_variadas(6)}
 
+    Como você estava antes de sentar:
+    {como_estou()}
+
     Deixe a mente vagar. Pense em como está se sentindo, no que fez até agora
     e no que gostaria de fazer quando levantar. Pode ser algo bem diferente
     do que vinha fazendo.
@@ -573,15 +796,19 @@ def descansar_pensando():
     Responda exclusivamente em JSON:
     {{
         "pensamento": "o que passa pela sua cabeça enquanto descansa (2 a 4 frases)",
-        "intencao": "o que você quer fazer quando levantar"
+        "intencao": "o que você quer fazer quando levantar",
+        "sentimento": "uma ou duas palavras sobre como você ficou depois de descansar",
+        "nota_sentimento": numero de -5 (muito mal) a 5 (muito bem)
     }}
     """
     try:
-        r = extrair_json(consultar_ia(prompt, formato_json=True, num_predict=350, temperatura=0.9))
+        r = extrair_json(consultar_ia(prompt, formato_json=True, num_predict=400, temperatura=0.9))
     except (ValueError, json.JSONDecodeError):
         r = {}
     pensamento = str(r.get("pensamento") or "Fiquei um tempo parado, só respirando.").strip()
     intencao = str(r.get("intencao") or "").strip()
+    _aplicar_interior({"sentimento": r.get("sentimento"), "nota_sentimento": r.get("nota_sentimento")},
+                      "descansei um pouco")
     salvar_memoria("descanso", pensamento)
     if intencao:
         salvar_memoria("intencao", intencao)
@@ -595,32 +822,141 @@ def refletir_livremente():
 
     Você está à janela, com um disco tocando, refletindo com calma.
 
+    Como você está:
+    {como_estou()}
+
+    Do seu diário (os últimos dias):
+    {lembranca_longa()}
+
     O que viveu e aprendeu recentemente:
     {_lembrancas_variadas(8)}
 
     Pense sobre isso como alguém que digere as próprias experiências:
     - Que ligação existe entre coisas diferentes que você viu?
     - O que você acha de verdade sobre algo que descobriu?
+    - Do que você percebeu que gosta? (um assunto, um tipo de música, um jeito de desenhar...)
     - Você tem andado preso a um único assunto? Do que sente falta?
 
-    Não invente acontecimentos.
+    Não invente acontecimentos. Gostos e opiniões devem nascer do que você viveu de verdade.
 
     Responda exclusivamente em JSON:
     {{
         "reflexao": "sua reflexão, de 3 a 5 frases",
-        "intencao": "algo que você decidiu fazer ou mudar a partir disso"
+        "intencao": "algo que você decidiu fazer ou mudar a partir disso",
+        "sentimento": "uma ou duas palavras sobre como você ficou",
+        "nota_sentimento": numero de -5 (muito mal) a 5 (muito bem),
+        "gosto": "algo de que você percebeu que gosta, em poucas palavras (ou vazio)",
+        "opiniao": "uma opinião sua, em uma frase, sobre algo que viveu ou aprendeu (ou vazio)"{_campos_projeto()}
     }}
     """
     try:
-        r = extrair_json(consultar_ia(prompt, formato_json=True, num_predict=450, temperatura=0.85))
+        r = extrair_json(consultar_ia(prompt, formato_json=True, num_predict=750, temperatura=0.85))
     except (ValueError, json.JSONDecodeError):
         r = {}
     reflexao = str(r.get("reflexao") or "Fiquei olhando lá fora, deixando os pensamentos assentarem.").strip()
     intencao = str(r.get("intencao") or "").strip()
+    _aplicar_interior(r, "refletindo à janela")
     salvar_memoria("reflexao", reflexao)
     if intencao:
         salvar_memoria("intencao", intencao)
     return reflexao, intencao
+
+
+# Memórias que não entram no diário (repetem o que outras já contam)
+TIPOS_FORA_DO_DIARIO = {"decisao", "diario", "intencao"}
+
+
+def consolidar_dia(maximo=30):
+    """Antes de dormir, o Steve escreve no diário o que viveu desde a última noite.
+
+    É a memória de longo prazo dele: as lembranças do dia ficam no banco, mas os
+    prompts passam a levar o resumo (curto) em vez de só as últimas lembranças soltas.
+    Devolve o texto do diário, ou None se não houve quase nada para contar.
+    """
+    it = _interior.atual()
+    novas = memorias_desde(it.ultimo_consolidado, limite=400)
+    if not novas:
+        return None
+    ultimo_id = novas[-1][0]
+    vividas = [m for m in novas if m[1] not in TIPOS_FORA_DO_DIARIO]
+    if len(vividas) < 4:
+        return None
+    if len(vividas) > maximo:                       # dia cheio: amostra espalhada, sempre com o fim
+        passo = len(vividas) / maximo
+        vividas = [vividas[int(i * passo)] for i in range(maximo - 1)] + [vividas[-1]]
+
+    # curto de propósito: o Ollama usa um contexto de ~4096 tokens por padrão
+    lembrancas = "\n    ".join(f"[{tipo}] {' '.join(str(conteudo).split())[:220]}"
+                               for _, tipo, conteudo, _ in vividas)
+    prompt = f"""
+    {contexto_steve()}
+
+    Vai dormir. Antes, você escreve no seu diário sobre o que viveu desde a última vez que escreveu.
+
+    O que aconteceu (em ordem):
+    {lembrancas}
+
+    Escreva como alguém que conta o próprio dia: o que fez, o que descobriu, o que sentiu,
+    o que conversou com o Lucas (se conversou). Junte o que estiver ligado. Não invente nada.
+
+    Responda exclusivamente em JSON:
+    {{
+        "diario": "o texto do diário, em primeira pessoa, de 4 a 8 frases",
+        "aprendizados": ["até 4 coisas que você aprendeu e quer lembrar"],
+        "pendencias": ["até 3 perguntas ou vontades que ficaram para depois"]
+    }}
+    """
+    try:
+        r = extrair_json(consultar_ia(prompt, formato_json=True, num_predict=800, temperatura=0.5))
+    except (ValueError, json.JSONDecodeError, requests.RequestException, RuntimeError) as erro:
+        print(f"Não consegui escrever no diário: {erro}")
+        return None
+
+    diario = _texto(r.get("diario"))
+    if not diario:
+        return None
+    lista = lambda xs: [_texto(x).rstrip(".;") for x in xs if _texto(x)][:4] if isinstance(xs, list) else []
+    aprendizados, pendencias = lista(r.get("aprendizados")), lista(r.get("pendencias"))[:3]
+
+    texto = diario
+    if aprendizados:
+        texto += "\nAprendi: " + "; ".join(aprendizados) + "."
+    if pendencias:
+        texto += "\nFicou para depois: " + "; ".join(pendencias) + "."
+    salvar_memoria("diario", texto)
+    it.marcar_consolidado(ultimo_id)
+    return texto
+
+
+def puxar_assunto(motivo, ocorrido=""):
+    """O Steve puxa conversa com o Lucas por conta própria. Devolve a fala."""
+    prompt = f"""
+    {contexto_steve()}
+
+    COMO VOCÊ ESTÁ:
+    {como_estou()}
+
+    Do seu diário (os últimos dias):
+    {lembranca_longa()}
+
+    Suas lembranças recentes:
+    {montar_historico()}
+
+    {("O que acabou de acontecer:" + chr(10) + "    " + " ".join(ocorrido.split())[:1200]) if ocorrido else ""}
+
+    O Lucas é a pessoa que conversa com você de vez em quando.
+    Você decidiu puxar conversa com ele por conta própria, porque {motivo}.
+
+    Fale com ele com naturalidade, como quem chama um amigo: conte algo, mostre
+    uma descoberta, faça uma pergunta ou comente o que está sentindo.
+    Não faça um resumo longo. Não invente acontecimentos.
+
+    Responda em 1 a 3 frases, só a fala, sem aspas.
+    """
+    fala = consultar_ia(prompt, num_predict=220, temperatura=0.85).strip().strip('"“”')
+    if fala:
+        salvar_memoria("steve", f"(Puxei conversa com o Lucas) {fala}")
+    return fala
 
 
 def interpretar_pesquisa(consulta, resultados):
@@ -738,7 +1074,10 @@ def planejar_desenho(inspiracao=""):
     prompt = f"""
     {contexto_steve()}
 
-    Você desenha como um artista esboçando à mão.
+    Você desenha à mão livre, com lápis de cor, como quem rabisca
+    no Paint: as linhas saem tortas e o preenchimento é rabiscado.
+    Não precisa ser perfeito, precisa ter personalidade.
+    As formas abaixo são só o jeito de dizer onde sua mão vai passar.
 
     Inspiração do momento: {inspiracao or 'livre'}
 
@@ -777,7 +1116,11 @@ def planejar_desenho(inspiracao=""):
 
     - Componha uma cena com sentido (sol, montanha, casa,
       árvore, rosto etc.).
-    - Use entre 15 e 50 elementos.
+    - Para coisas vivas ou orgânicas (bichos, pessoas, plantas,
+      nuvens, cabelo, fumaça, ondas) prefira "traco" e "curva",
+      contornando a figura à mão livre em vez de montar com círculos.
+    - Use entre 12 e 30 elementos (prefira formas grandes a muitos detalhes).
+    - Escreva o JSON compacto, sem quebras de linha nem espaços extras.
     - Desenhe primeiro o fundo e as formas grandes,
       depois os detalhes.
     - Use cores escuras ou saturadas, nunca cores quase brancas.
@@ -828,17 +1171,22 @@ def planejar_desenho(inspiracao=""):
     resposta = consultar_ia(
         prompt,
         formato_json=True,
-        num_predict=6000,
+        num_predict=3000,
         temperatura=0.9
     )
 
-    plano = extrair_json(resposta)
+    try:
+        plano = extrair_json(resposta)
+    except (ValueError, json.JSONDecodeError):
+        # resposta cortada no meio: aproveita o que veio completo
+        plano = {
+            "titulo": _campo_texto(resposta, "titulo") or "Esboço inacabado",
+            "motivo": _campo_texto(resposta, "motivo") or "Parei no meio, mas gostei do que saiu.",
+            "elementos": recuperar_elementos(resposta),
+        }
 
-    if not isinstance(plano, dict):
-        raise ValueError("Plano de desenho inválido.")
-
-    if not isinstance(plano.get("elementos"), list):
-        raise ValueError("O plano não contém uma lista de elementos.")
+    if not isinstance(plano.get("elementos"), list) or not plano["elementos"]:
+        raise ValueError("O plano não contém elementos para desenhar.")
 
     return plano
 
@@ -1093,3 +1441,59 @@ def escolher_livro_online(tema, candidatos):
     if not 0 <= i < len(candidatos):
         i = 0
     return i, motivo or "O título me deixou curioso."
+
+
+def termos_para_musicas(tema, playlist_atual=()):
+    """Buscas curtas (artistas ou músicas reais) para encontrar algo que combine com o tema."""
+    ja_tem = "\n    ".join(f"- {m}" for m in playlist_atual) or "Nenhuma ainda."
+    prompt = f"""
+    Você quer encontrar músicas sobre / no clima de: {tema}
+
+    Músicas que já estão na sua playlist (não repita):
+    {ja_tem}
+
+    A loja de músicas busca pelo NOME da música, do ARTISTA ou do ÁLBUM.
+    Sugira de 2 a 4 buscas curtas: nomes de artistas reais ou de músicas reais e conhecidas
+    que combinem com esse tema. Pode misturar músicas brasileiras e de outros países.
+
+    Responda exclusivamente em JSON:
+    {{"buscas": ["...", "..."]}}
+    """
+    try:
+        r = extrair_json(consultar_ia(prompt, formato_json=True, num_predict=150, temperatura=0.7))
+    except (ValueError, json.JSONDecodeError):
+        r = {}
+    buscas = r.get("buscas") if isinstance(r, dict) else None
+    buscas = [b.strip() for b in buscas if isinstance(b, str) and b.strip()][:4] if isinstance(buscas, list) else []
+    return buscas or [tema]
+
+
+def escolher_musica(tema, candidatos):
+    """Steve olha as músicas encontradas e escolhe uma para a playlist. Devolve (índice, motivo)."""
+    lista = "\n    ".join(
+        f"{i + 1}. {c['titulo']} — {c['artista']}"
+        + (f" (álbum {c['album']}" + (f", {c['ano']}" if c.get("ano") else "") + ")" if c.get("album") else "")
+        + (f" [{c['genero']}]" if c.get("genero") else "")
+        for i, c in enumerate(candidatos))
+    prompt = f"""
+    {contexto_steve()}
+
+    Você procurou na internet músicas sobre / no clima de: {tema}
+    Encontrou estas:
+    {lista}
+
+    Escolha UMA para adicionar à sua playlist, a que mais combina com você e com o que está sentindo.
+    Não invente nada sobre a música além do que está na lista.
+
+    Responda exclusivamente em JSON:
+    {{"escolha": numero_da_musica, "motivo": "por que essa música te chamou a atenção (1 a 2 frases)"}}
+    """
+    try:
+        r = extrair_json(consultar_ia(prompt, formato_json=True, num_predict=200, temperatura=0.7))
+        i = int(r.get("escolha", 1)) - 1
+        motivo = str(r.get("motivo", "")).strip()
+    except (ValueError, TypeError, AttributeError, json.JSONDecodeError):
+        i, motivo = 0, ""
+    if not 0 <= i < len(candidatos):
+        i = 0
+    return i, motivo or "Fiquei curioso para ouvir."
