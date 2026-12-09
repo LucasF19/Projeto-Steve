@@ -1,11 +1,3 @@
-"""A mente do Steve rodando em segundo plano.
-
-As chamadas ao Ollama podem levar de segundos a minutos. Para a casa
-continuar animada nesse meio tempo, o ciclo de decisões roda nesta thread
-e conversa com o loop do Pygame por uma fila de eventos:
-
-    decidindo -> decidiu -> (corpo chega ao lugar) -> executando -> resultado
-"""
 import queue
 import threading
 import time
@@ -14,9 +6,6 @@ import traceback
 
 class Mente(threading.Thread):
     def __init__(self, cerebro, percepcao=None, intervalo=20.0, espera_chegada=40.0):
-        """cerebro: objeto com preparar(), decidir(contexto_mundo) e executar_decisao(decisao)
-        percepcao: função que descreve o mundo agora (texto para o prompt)
-        intervalo: segundos entre o fim de uma atividade e a próxima decisão"""
         super().__init__(daemon=True, name="mente-do-steve")
         self.cerebro = cerebro
         self.percepcao = percepcao or (lambda: "")
@@ -24,10 +13,8 @@ class Mente(threading.Thread):
         self.espera_chegada = espera_chegada
         self.eventos = queue.Queue()
         self.chegou = threading.Event()
-        self.agora = threading.Event()     # pula a espera e decide já
+        self.agora = threading.Event()
         self.encerrar = threading.Event()
-        # o corpo ainda está ocupado com o resultado (ex.: fazendo as compras e voltando do mercado):
-        # a próxima decisão espera por ele. O app chama corpo_livre.set() quando ele termina.
         self.corpo_livre = threading.Event()
         self.corpo_livre.set()
         self.espera_corpo = 300.0
@@ -76,7 +63,7 @@ class Mente(threading.Thread):
                 traceback.print_exc()
                 saida = {"tipo": decisao["tipo"], "texto": f"Algo deu errado: {self._explicar(erro)}",
                          "fontes": [], "imagem": None}
-            if decisao["tipo"] == "ir_ao_mercado":
+            if decisao["tipo"] in ("ir_ao_mercado", "cozinhar"):
                 self.corpo_livre.clear()            # antes do aviso: o app pode terminar rápido
             self._avisar("resultado", decisao=decisao, saida=saida, ciclo=ciclo)
             self._puxar_assunto(saida=saida)        # às vezes ele quer contar o que fez

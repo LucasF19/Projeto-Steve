@@ -80,13 +80,17 @@ class World:
         self.t = 0.0              # tempo total (s), usado pelas animações de cenário
         self.register_default_handlers()
 
+    EXTRAS = ('objects_extra.json', 'objects_cozinha.json')
+
     def _merge_extras(self, data_dir, od):
-        """objects_extra.json: móveis/luzes/sombras adicionados depois da cena base
-        (gerados por tools/build_extras.py, sem precisar refazer a cena inteira)."""
-        p = os.path.join(data_dir, 'objects_extra.json')
-        if not os.path.exists(p):
-            return
-        ex = json.load(open(p, encoding='utf-8'))
+        """objects_extra.json (tools/build_extras.py) e objects_cozinha.json (tools/build_cozinha.py):
+        móveis/luzes/sombras adicionados depois da cena base, sem precisar refazê-la. Mesclados nessa ordem."""
+        for nome in self.EXTRAS:
+            p = os.path.join(data_dir, nome)
+            if os.path.exists(p):
+                self._merge_extra(json.load(open(p, encoding='utf-8')), od)
+
+    def _merge_extra(self, ex, od):
         by_id = {o['id']: o for o in od['objects']}
         for oid, patch in ex.get('patch_objects', {}).items():
             o = by_id.get(oid)
@@ -97,6 +101,9 @@ class World:
                     it = o.setdefault('interaction', {'hitbox': None, 'facing': 'up', 'stand_point': None, 'actions': []})
                     names = {a['name'] for a in it['actions']}
                     it['actions'] += [a for a in v if a['name'] not in names]
+                elif k == 'interaction_update':        # muda só alguns campos (ex.: onde ele fica de pé)
+                    o.setdefault('interaction', {'hitbox': None, 'facing': 'up', 'stand_point': None,
+                                                 'actions': []}).update(v)
                 else:
                     o[k] = v
         od['objects'] += [o for o in ex.get('objects', []) if o['id'] not in by_id]
@@ -105,8 +112,14 @@ class World:
         self.shadows += ex.get('shadows', [])
         for sh in self.shadows:
             sh.update(ex.get('patch_shadows', {}).get(sh['id'], {}))
-        self.beam_blockers = ex.get('beam_blockers', {})
-        self.window_covers = ex.get('window_covers', {})
+        self.beam_blockers.update(ex.get('beam_blockers', {}))
+        self.window_covers.update(ex.get('window_covers', {}))
+        if ex.get('spawn'):
+            self.scene['spawn'] = ex['spawn']
+        troca = ex.get('static_collision_replace', {})      # ex.: abrir o vão de uma porta numa parede
+        if troca:
+            novas = [r for r in self.scene['static_collision'] if r['id'] not in troca]
+            self.scene['static_collision'] = novas + [r for rs in troca.values() for r in rs]
 
     # ------------------------------------------------------------------ handlers
     def register_default_handlers(self):
@@ -315,6 +328,7 @@ class Steve:
         self._after = None        # (tempo_restante, callback)
         self.seat_anim = None     # força a animação sentado (ex.: desenhar no papel)
         self.sacola = None        # None = sem sacola; lista = compras que ele carrega (ids do mercado)
+        self.prato = None         # None = mãos livres; senão o quadro de spritesheets/comida.png que ele carrega
 
     def feet_rect(self, x=None, y=None):
         x = self.x if x is None else x; y = self.y if y is None else y

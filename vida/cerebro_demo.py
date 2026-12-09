@@ -8,7 +8,7 @@ sonhar e variar de atividade.
 import random
 import time
 
-from steve import mercado
+from steve import cozinha, mercado
 from steve.interior import Interior
 from steve.necessidades import Necessidades, sementes
 
@@ -25,6 +25,7 @@ _FALAS_DEMO = {
     "desenhar": "Terminei um desenho! Não ficou perfeito, mas gostei das cores. (demonstração)",
     "procurar_musica": "Achei uma música nova para a playlist, acho que você vai gostar. (demonstração)",
     "ir_ao_mercado": "Voltei do mercadinho! A Dona Cida mandou um oi pra você. (demonstração)",
+    "cozinhar": "Acabei de comer! Se você estivesse aqui, eu guardava um pratinho. (demonstração)",
     "outro": "Faz um tempinho que a gente não conversa... o que você anda fazendo? (demonstração)",
 }
 _ESTANTE = []          # livros "encontrados" nesta demonstração
@@ -44,6 +45,21 @@ _MERCADO_DEMO = [
      ["banana", "maca", "laranja", "limao"], "As bananas estão lindas hoje!"),
     ("um lanche gostoso", "Um café com pão de queijo, ouvindo um disco.",
      ["cafe", "pao_de_queijo", "queijo", "goiabada"], "Obrigado, Dona Cida! Até a próxima."),
+]
+
+_COZINHA_DEMO = [
+    ("um bolo de fubá para o café", {"nome": "Bolo de fubá", "tipo": "doce", "ingredientes": ["fuba", "ovos", "leite"],
+                                      "passos": ["Misturar tudo", "Assar até dourar"],
+                                      "comentario": "Ficou fofinho e cheiroso. (demonstração)"}),
+    ("uma sopa quentinha", {"nome": "Sopa de legumes", "tipo": "sopa", "ingredientes": ["batata", "cenoura"],
+                            "passos": ["Picar os legumes", "Cozinhar devagar"],
+                            "comentario": "Quentinha, do jeito que eu queria. (demonstração)"}),
+    ("arroz com feijão", {"nome": "Arroz com feijão", "tipo": "prato", "ingredientes": ["arroz", "feijao"],
+                          "passos": ["Cozinhar o feijão", "Fazer o arroz"],
+                          "comentario": "Simples e perfeito. (demonstração)"}),
+    ("um lanchinho", {"nome": "Pão na chapa com queijo", "tipo": "lanche", "ingredientes": ["pao", "queijo"],
+                      "passos": ["Abrir o pão", "Esquentar com queijo"],
+                      "comentario": "O queijo derreteu bonito. (demonstração)"}),
 ]
 
 _PESQUISAS = [
@@ -133,7 +149,7 @@ def conversar(mensagem, contexto="", conversa_recente=""):
 def decidir(contexto_mundo=""):
     time.sleep(random.uniform(1.5, 3.0))
     disponiveis = {"pesquisar", "desenhar", "refletir", "revisitar_memoria", "descansar", "dormir", "procurar_livro",
-                   "procurar_musica", "ir_ao_mercado"}
+                   "procurar_musica", "ir_ao_mercado", "cozinhar"}
     if _ESTANTE:
         disponiveis.add("ler")
     bonus = INTERIOR.bonus_atividades()
@@ -149,6 +165,9 @@ def decidir(contexto_mundo=""):
     elif tipo == "procurar_musica":
         consulta = random.choice(_MUSICAS_DEMO)[0]
         pensamento = f"Estou com vontade de ouvir algo novo... talvez {consulta}."
+    elif tipo == "cozinhar":
+        consulta = random.choice(_COZINHA_DEMO)[0]
+        pensamento = f"Minha barriga está roncando... vou para a cozinha preparar {consulta}."
     elif tipo == "ir_ao_mercado":
         consulta = random.choice(_MERCADO_DEMO)[0]
         pensamento = f"Cansei de ficar só aqui dentro. Vou dar uma volta até o mercadinho: {consulta}."
@@ -189,6 +208,14 @@ def executar_decisao(decisao):
                           + "\n".join(f"• {p['nome']}  ({mercado.preco(p['preco'])})" for p in compras)
                           + f"\n\nTotal no caixa: {mercado.preco(total)}.")
         saida.update(compras=compras, total=total, fala_caixa=fala)
+    elif tipo == "cozinhar":
+        # a demonstração não mexe na despensa nem no livro de receitas: só mostra
+        r = next((r for d, r in _COZINHA_DEMO if d == decisao["consulta"]), _COZINHA_DEMO[0][1])
+        saida["receita"] = r
+        saida["texto"] = (f"Cozinhei: {r['nome']}!\n\nIngredientes:\n"
+                          + "\n".join(f"• {n}" for n in cozinha.nomes_ingredientes(r["ingredientes"]))
+                          + "\n\nModo de preparo:\n" + "\n".join(f"{i}. {p}" for i, p in enumerate(r["passos"], 1))
+                          + f"\n\n{r['comentario']}")
     elif tipo == "dormir":
         sonho, sentimento, curiosidades, intencao = random.choice(_SONHOS)
         saida["texto"] = sonho

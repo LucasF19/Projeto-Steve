@@ -1,0 +1,112 @@
+{
+ "name": "Cozinha do Steve",
+ "tile": 16,
+ "size": {
+  "w": 256,
+  "h": 224
+ },
+ "scale_hint": 3,
+ "spawn": {
+  "x": 24,
+  "y": 92,
+  "facing": "right"
+ },
+ "herda_animacoes": true,
+ "static_collision": [
+  {
+   "id": "wall_north",
+   "x": 0,
+   "y": 0,
+   "w": 256,
+   "h": 48
+  },
+  {
+   "id": "wall_west_a",
+   "x": 0,
+   "y": 0,
+   "w": 16,
+   "h": 74
+  },
+  {
+   "id": "wall_west_b",
+   "x": 0,
+   "y": 106,
+   "w": 16,
+   "h": 118
+  },
+  {
+   "id": "wall_east",
+   "x": 240,
+   "y": 0,
+   "w": 16,
+   "h": 224
+  },
+  {
+   "id": "wall_south",
+   "x": 0,
+   "y": 208,
+   "w": 256,
+   "h": 16
+  }
+ ],
+ "background": [
+  {
+   "id": "floor",
+   "sprite": "background/cozinha_floor.png",
+   "z": "floor"
+  },
+  {
+   "id": "walls",
+   "sprite": "background/cozinha_walls.png",
+   "z": "walls"
+  }
+ ],
+ "render_order": [
+  "sky",
+  "floor",
+  "walls",
+  "shadows",
+  "floor_decor",
+  "wall_mounted",
+  "sorted",
+  "overhead",
+  "lighting",
+  "hud"
+ ],
+ "windows": [
+  {
+   "id": "janela_cozinha",
+   "hole": [
+    102,
+    10,
+    44,
+    22
+   ]
+  }
+ ],
+ "sky": {
+  "day": {
+   "sky": "background/sky_day.png",
+   "clouds": "animations/window_clouds_day.png",
+   "scenery_anim": "window_scenery_day"
+  },
+  "dusk": {
+   "sky": "background/sky_dusk.png",
+   "clouds": "animations/window_clouds_dusk.png",
+   "scenery_anim": "window_scenery_dusk"
+  },
+  "night": {
+   "sky": "background/sky_night.png",
+   "clouds": "animations/window_clouds_night.png",
+   "scenery_anim": "window_scenery_night"
+  }
+ },
+ "clouds": {
+  "speed_px_per_s": 1.5,
+  "size": [
+   88,
+   10
+  ],
+  "y": 3
+ }
+}

@@ -1,0 +1,193 @@
+{
+ "description": "Cozinha: mesmo ciclo de luz da casa; a luminária acende pelo interruptor perto da passagem.",
+ "masks": {
+  "soft": "lighting/light_radial_soft.png",
+  "banded": "lighting/light_radial_banded.png",
+  "mask_size": 128
+ },
+ "ambient_keyframes": [
+  [
+   0,
+   [
+    40,
+    52,
+    100
+   ]
+  ],
+  [
+   5,
+   [
+    40,
+    52,
+    100
+   ]
+  ],
+  [
+   6.5,
+   [
+    220,
+    160,
+    150
+   ]
+  ],
+  [
+   8,
+   [
+    255,
+    255,
+    255
+   ]
+  ],
+  [
+   17,
+   [
+    255,
+    255,
+    255
+   ]
+  ],
+  [
+   18.5,
+   [
+    255,
+    190,
+    150
+   ]
+  ],
+  [
+   20.5,
+   [
+    40,
+    52,
+    100
+   ]
+  ],
+  [
+   24,
+   [
+    40,
+    52,
+    100
+   ]
+  ]
+ ],
+ "sky_keyframes": [
+  [
+   0,
+   "night"
+  ],
+  [
+   5,
+   "night"
+  ],
+  [
+   6.5,
+   "dusk"
+  ],
+  [
+   8,
+   "day"
+  ],
+  [
+   17,
+   "day"
+  ],
+  [
+   18.5,
+   "dusk"
+  ],
+  [
+   20.5,
+   "night"
+  ],
+  [
+   24,
+   "night"
+  ]
+ ],
+ "beam_intensity_by_sky": {
+  "day": 1.0,
+  "dusk": 0.7,
+  "night": 0.45
+ },
+ "lights": [
+  {
+   "id": "luz_cozinha_luz",
+   "position": {
+    "x": 128,
+    "y": 110
+   },
+   "radius": 125,
+   "color": [
+    255,
+    214,
+    150
+   ],
+   "intensity": 0.95,
+   "mask": "banded",
+   "enabled_by": {
+    "object": "luz_cozinha",
+    "states": [
+     "on"
+    ]
+   }
+  },
+  {
+   "id": "fogao_glow",
+   "position": {
+    "x": 137,
+    "y": 46
+   },
+   "radius": 22,
+   "color": [
+    255,
+    140,
+    60
+   ],
+   "intensity": 0.6,
+   "mask": "soft",
+   "enabled_by": {
+    "object": "bancada",
+    "states": [
+     "cozinhando"
+    ]
+   }
+  },
+  {
+   "id": "geladeira_luz",
+   "position": {
+    "x": 169,
+    "y": 50
+   },
+   "radius": 26,
+   "color": [
+    190,
+    225,
+    255
+   ],
+   "intensity": 0.55,
+   "mask": "soft",
+   "enabled_by": {
+    "object": "geladeira",
+    "states": [
+     "aberta"
+    ]
+   }
+  }
+ ],
+ "beams": [
+  {
+   "id": "beam_cozinha",
+   "window": "janela_cozinha",
+   "position": {
+    "x": 102,
+    "y": 48
+   },
+   "sprites": {
+    "day": "lighting/window_beam_day.png",
+    "dusk": "lighting/window_beam_dusk.png",
+    "night": "lighting/window_beam_moon.png"
+   }
+  }
+ ]
+}

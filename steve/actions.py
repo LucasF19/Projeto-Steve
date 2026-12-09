@@ -3,8 +3,8 @@ from .search import pesquisar_web
 from .brain import (planejar_desenho, interpretar_memoria, interpretar_leitura,
                     sonhar, descansar_pensando, refletir_livremente, consolidar_dia,
                     termos_para_livros, escolher_livro_online,
-                    termos_para_musicas, escolher_musica, escolher_compras)
-from . import livros_online, musicas, mercado
+                    termos_para_musicas, escolher_musica, escolher_compras, escolher_receita)
+from . import livros_online, musicas, mercado, cozinha
 from . import interior
 from .memory import registrar_livro
 from .drawing import executar_desenho
@@ -30,6 +30,9 @@ def executar_acao(acao):
 
     elif tipo == "ir_ao_mercado":
         return ir_ao_mercado(acao.get("consulta", "").strip())
+
+    elif tipo == "cozinhar":
+        return cozinhar(acao.get("consulta", "").strip())
 
     elif tipo == "dormir":
         print("\nSteve foi dormir...")
@@ -188,6 +191,35 @@ def ir_ao_mercado(desejo=""):
     if fala:
         texto += f"\n\nPara a {mercado.CAIXA}, no caixa: “{fala}”"
     return {"texto": texto, "compras": compras, "total": total, "fala_caixa": fala, "plano": plano}
+
+
+def cozinhar(desejo=""):
+    """O Steve está no fogão: escolhe a receita, usa os ingredientes da despensa e anota no livro de receitas.
+    Devolve {"texto", "receita"} (o corpo serve o prato na mesa e come)."""
+    print(f"\nSteve foi cozinhar: {desejo or 'o que tiver'}")
+    receita = escolher_receita(desejo)
+    if not receita:
+        salvar_memoria("receita", "Fui à cozinha, mas a despensa estava vazia. Preciso ir ao mercado.")
+        return {"texto": "Abri a despensa e... não tinha nada. Vou precisar passar no mercadinho.", "receita": None}
+    cozinha.usar_ingredientes(receita["ingredientes"])
+    cozinha.anotar(receita)
+
+    ingredientes = cozinha.nomes_ingredientes(receita["ingredientes"])
+    memoria = f"Cozinhei {receita['nome']} com {_lista(ingredientes)} e comi na mesa."
+    if receita.get("comentario"):
+        memoria += " " + receita["comentario"]
+    salvar_memoria("receita", memoria)
+
+    texto = f"Cozinhei: {receita['nome']}!"
+    if desejo:
+        texto += f" Estava com vontade de: {desejo}."
+    texto += "\n\nIngredientes:\n" + "\n".join(f"• {n}" for n in ingredientes)
+    if receita.get("passos"):
+        texto += "\n\nModo de preparo:\n" + "\n".join(f"{i}. {p}" for i, p in enumerate(receita["passos"], 1))
+    if receita.get("comentario"):
+        texto += f"\n\n{receita['comentario']}"
+    texto += f"\n\nNa despensa agora: {mercado.descrever_despensa()}."
+    return {"texto": texto, "receita": receita}
 
 
 def procurar_musica(tema):

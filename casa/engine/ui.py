@@ -32,7 +32,7 @@ TEMAS = {
             "pesquisar": (99, 179, 255), "desenhar": (255, 140, 180), "ler": (255, 196, 99),
             "refletir": (168, 146, 255), "revisitar_memoria": (110, 220, 190), "descansar": (140, 155, 190),
             "dormir": (130, 140, 245), "procurar_livro": (240, 170, 110), "procurar_musica": (120, 214, 140),
-            "ir_ao_mercado": (196, 222, 96),
+            "ir_ao_mercado": (196, 222, 96), "cozinhar": (255, 150, 90),
         },
         "CORES_EXTRA": {"curiosidade": (255, 150, 120), "intencao": (255, 214, 120), "diario": (200, 170, 255),
                         "gosto": (255, 150, 190), "opiniao": (150, 210, 255), "sonho_texto": (190, 196, 255)},
@@ -52,7 +52,7 @@ TEMAS = {
             "pesquisar": (30, 108, 192), "desenhar": (190, 56, 112), "ler": (168, 102, 0),
             "refletir": (106, 76, 200), "revisitar_memoria": (14, 128, 106), "descansar": (82, 96, 132),
             "dormir": (70, 80, 190), "procurar_livro": (176, 92, 22), "procurar_musica": (30, 132, 64),
-            "ir_ao_mercado": (104, 124, 8),
+            "ir_ao_mercado": (104, 124, 8), "cozinhar": (200, 82, 30),
         },
         "CORES_EXTRA": {"curiosidade": (196, 84, 50), "intencao": (156, 104, 0), "diario": (124, 84, 190),
                         "gosto": (186, 60, 110), "opiniao": (36, 110, 170), "sonho_texto": (70, 80, 170)},
@@ -278,6 +278,33 @@ def icone_ceu(sup, centro, raio, tipo, t=0.0, fundo=HUD_FUNDO):
         pygame.draw.line(sup, cor, (cx - raio * 1.6, cy + raio // 3), (cx + raio * 1.6, cy + raio // 3), max(1, raio // 4))
 
 
+def icone_cena(sup, nome, centro, r, cor, fundo):
+    """Ícones vetoriais dos cenários: casa (sala), frigideira (cozinha) e carrinho (mercadinho)."""
+    cx, cy = centro
+    p = lambda dx, dy: (cx + dx * r, cy + dy * r)
+    lw = max(1, round(r * 0.16))
+    if nome == "casa":
+        pygame.draw.polygon(sup, cor, [p(-1.0, -0.05), p(0, -0.95), p(1.0, -0.05)])
+        pygame.draw.rect(sup, cor, pygame.Rect(p(-0.7, -0.2), (r * 1.4, r * 1.05)))
+        pygame.draw.rect(sup, fundo, pygame.Rect(p(-0.18, 0.3), (r * 0.36, r * 0.55)))
+        pygame.draw.rect(sup, cor, pygame.Rect(p(0.45, -0.85), (r * 0.22, r * 0.45)))     # chaminé
+    elif nome == "cozinha":
+        pygame.draw.line(sup, cor, p(0.3, -0.25), p(1.0, -0.9), max(2, round(r * 0.26)))  # cabo
+        pygame.draw.circle(sup, cor, p(-0.2, 0.2), r * 0.72)
+        pygame.draw.circle(sup, fundo, p(-0.2, 0.2), r * 0.5)
+        pygame.draw.circle(sup, (250, 248, 240), p(-0.25, 0.25), r * 0.36)                # ovo
+        pygame.draw.circle(sup, (255, 196, 70), p(-0.2, 0.2), r * 0.17)
+    else:
+        cesto = [p(-0.8, -0.45), p(0.9, -0.45), p(0.62, 0.3), p(-0.58, 0.3)]
+        pygame.draw.line(sup, cor, p(-0.8, -0.45), p(-1.05, -0.85), lw + 1)              # alça
+        pygame.draw.polygon(sup, cor, cesto)
+        for t in (-0.3, 0.2):
+            pygame.draw.line(sup, fundo, p(t, -0.35), p(t * 0.9, 0.2), lw)
+        pygame.draw.line(sup, fundo, p(-0.6, -0.08), p(0.72, -0.08), lw)
+        for dx in (-0.4, 0.45):
+            pygame.draw.circle(sup, cor, p(dx, 0.68), max(2, r * 0.17))
+
+
 def quebrar(txt, fonte, largura):
     """Quebra o texto em linhas que cabem na largura (respeita parágrafos)."""
     linhas = []
@@ -361,6 +388,45 @@ class HUD:
             camada.set_alpha(int(255 * max(0, min(1, a))))
             sup.blit(camada, rr)
             y = rr.y - int(6 * u)
+        return r.bottom                     # onde termina o relógio (para empilhar algo embaixo)
+
+    def seletor_cenas(self, sup, cenas, vista, steve_em, y, dicas=None, rodape=""):
+        """Ícones abaixo do relógio, um por cenário (sala, cozinha, mercadinho): clique para ver o lugar.
+        vista: o cenário na tela; steve_em: onde o Steve está (ganha uma bolinha verde).
+        dicas: {nome: texto} mostrado ao passar o mouse; rodape: linha fixa embaixo (ex.: onde o Steve está).
+        Devolve [(Rect clicável na tela, nome)]."""
+        u = self.u
+        m = int(14 * u)
+        lado, folga = int(34 * u), int(5 * u)
+        caixa_r = pygame.Rect(m, y + int(8 * u), folga + len(cenas) * (lado + folga), lado + folga * 2)
+        caixa(sup, caixa_r, (*HUD_FUNDO, 200), raio=int(12 * u), borda=(255, 255, 255, 28), sombra=int(4 * u))
+        mouse = pygame.mouse.get_pos()
+        alvos, sobre = [], None
+        for i, (nome, _titulo) in enumerate(cenas):
+            r = pygame.Rect(caixa_r.x + folga + i * (lado + folga), caixa_r.y + folga, lado, lado)
+            em_cima = r.collidepoint(mouse)
+            sobre = nome if em_cima else sobre
+            if nome == vista:
+                fundo = HUD_DESTAQUE
+                cor = HUD_FUNDO
+            else:
+                fundo = (58, 63, 84) if em_cima else (34, 37, 52)
+                cor = HUD_TEXTO if em_cima else HUD_SUAVE
+            pygame.draw.rect(sup, fundo, r, border_radius=int(9 * u))
+            icone_cena(sup, nome, (r.centerx, r.centery + int(1 * u)), int(10 * u), cor, fundo)
+            if nome == steve_em:                       # o Steve está aqui
+                c = (r.right - int(5 * u), r.y + int(5 * u))
+                pygame.draw.circle(sup, HUD_FUNDO, c, int(5 * u))
+                pygame.draw.circle(sup, (110, 220, 160), c, int(3.5 * u))
+            alvos.append((r, nome))
+        txt = (dicas or {}).get(sobre) if sobre else rodape
+        if txt:
+            t = self.f(11, "semi").render(txt, True, HUD_TEXTO)
+            fundo = pygame.Rect(caixa_r.x, caixa_r.bottom + int(6 * u), t.get_width() + int(20 * u),
+                                t.get_height() + int(8 * u))
+            caixa(sup, fundo, (*HUD_FUNDO, 215), raio=fundo.h // 2)
+            sup.blit(t, (fundo.x + int(10 * u), fundo.y + int(4 * u)))
+        return alvos
 
     def sacola(self, sup, itens, total="", pago=False):
         """Cartão "Sacolinha" no canto de cima, à direita: o que o Steve já pegou no mercado.

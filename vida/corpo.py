@@ -5,8 +5,14 @@ acender a luz, ligar o computador, sentar, deitar... O Corpo executa um
 passo por vez a cada quadro e avisa (callback) quando o Steve chegou ao
 lugar da atividade, para a mente começar a executar a ação de verdade.
 
-Ir ao mercado troca de cenário: o passo ("cena", nome) pede ao app uma transição
-(tela escurece, o mundo é trocado em mudar_mundo e a tela clareia de novo).
+São três cenários: a sala ("casa"), a cozinha e o mercadinho. Mudar de um para o
+outro é um passo ("cena", nome) que pede ao app uma transição (tela escurece, o mundo
+é trocado em mudar_mundo e a tela clareia de novo). A cozinha fica atrás da passagem
+na parede da direita da sala; o mercadinho, do outro lado da porta da rua.
+
+Cozinhar: ele vai até a cozinha, pega os ingredientes na geladeira, acende o fogão e
+fica cozinhando enquanto o cérebro escolhe a receita; depois servir_refeicao() leva o
+prato à mesa, ele senta, come e lava a louça. As compras do mercado vão para a geladeira.
 """
 import heapq
 import math
@@ -16,9 +22,19 @@ from steve import mercado as _mercado      # catálogo: em que móvel fica cada 
 
 GRADE = 4  # px por célula do mapa de caminhada
 
-# Onde o Steve aparece ao entrar em cada cenário: (x, y, direção, porta por onde entrou)
-ENTRADAS = {"casa": (128, 200, "up", "door_south"), "mercado": (128, 200, "up", "porta_mercado")}
-GUARDAR_COMPRAS = (60, 184)                 # ao lado do armário baixo, na casa
+# Onde o Steve aparece ao entrar num cenário, conforme de onde veio:
+# (destino, origem) -> (x, y, direção, porta por onde entrou)
+ENTRADAS = {
+    ("casa", "mercado"): (128, 200, "up", "door_south"),
+    ("mercado", "casa"): (128, 200, "up", "porta_mercado"),
+    ("casa", "cozinha"): (248, 90, "left", None),        # pela passagem da parede da direita
+    ("cozinha", "casa"): (8, 90, "right", None),         # pela passagem da parede da esquerda
+}
+# a passagem entre a sala e a cozinha: (antes do vão, dentro do vão)
+PASSAGEM_SALA = ((228, 90), (250, 90))
+PASSAGEM_COZINHA = ((28, 90), (6, 90))
+# quadro de spritesheets/comida.png de cada tipo de prato (o que ele carrega nas mãos)
+QUADRO_PRATO = {"prato": 1, "doce": 3, "sopa": 5, "lanche": 7, "comido": 9}
 
 
 NOMES_ATIVIDADE = {
@@ -32,6 +48,7 @@ NOMES_ATIVIDADE = {
     "procurar_livro": "procurar um livro no computador",
     "procurar_musica": "procurar músicas no computador",
     "ir_ao_mercado": "ao mercadinho do bairro",
+    "cozinhar": "cozinhar na cozinha",
 }
 
 FAZENDO = {
@@ -45,6 +62,7 @@ FAZENDO = {
     "procurar_livro": "Procurando livros na internet",
     "procurar_musica": "Procurando músicas na internet",
     "ir_ao_mercado": "Escolhendo as compras no mercado",
+    "cozinhar": "Cozinhando no fogão",
 }
 
 
@@ -52,25 +70,66 @@ def _janela_aleatoria():
     return random.choice(("window_left", "window_right"))
 
 
-# Pequenos hábitos quando não há atividade: (descrição, condição, passos)
+# Pequenos hábitos quando não há atividade: (descrição, condição, passos).
+# Condição e passos recebem o Corpo (c.w é o cenário onde ele está).
 HABITOS = [
-    ("Regando a planta", lambda w: True,
-     lambda w: [("ir_obj", "plant_corner"), ("agir", "plant_corner", "water")]),
-    ("Alimentando os peixes", lambda w: True,
-     lambda w: [("ir_obj", "aquarium"), ("agir", "aquarium", "feed"), ("pausa", 2.0)]),
-    ("Tomando um café", lambda w: True,
-     lambda w: [("ir_obj", "desk_cup"), ("agir", "desk_cup", "drink")]),
-    ("Colocando um disco", lambda w: w.objects["record_player"].state == "off",
-     lambda w: [("ir_obj", "record_player"), ("agir", "record_player", "play")]),
-    ("Desligando a música", lambda w: w.objects["record_player"].state == "on",
-     lambda w: [("ir_obj", "record_player"), ("agir", "record_player", "stop")]),
-    ("Descansando na poltrona", lambda w: True,
-     lambda w: [("ir_obj", "armchair"), ("sentar", "armchair", None), ("pausa", 8.0), ("levantar",)]),
-    ("Olhando pela janela", lambda w: True,
-     lambda w: (lambda j: [("ir_obj", j), ("agir", j, "look_outside"), ("pausa", 2.5)])(_janela_aleatoria())),
-    ("Preparando uma tela nova", lambda w: w.objects["easel"].state == "painted",
-     lambda w: [("ir_obj", "easel"), ("agir", "easel", "clean")]),
+    ("Regando a planta", lambda c: True,
+     lambda c: [("ir_obj", "plant_corner"), ("agir", "plant_corner", "water")]),
+    ("Alimentando os peixes", lambda c: True,
+     lambda c: [("ir_obj", "aquarium"), ("agir", "aquarium", "feed"), ("pausa", 2.0)]),
+    ("Tomando um café", lambda c: True,
+     lambda c: [("ir_obj", "desk_cup"), ("agir", "desk_cup", "drink")]),
+    ("Colocando um disco", lambda c: c.w.objects["record_player"].state == "off",
+     lambda c: [("ir_obj", "record_player"), ("agir", "record_player", "play")]),
+    ("Desligando a música", lambda c: c.w.objects["record_player"].state == "on",
+     lambda c: [("ir_obj", "record_player"), ("agir", "record_player", "stop")]),
+    ("Descansando na poltrona", lambda c: True,
+     lambda c: [("ir_obj", "armchair"), ("sentar", "armchair", None), ("pausa", 8.0), ("levantar",)]),
+    ("Olhando pela janela", lambda c: True,
+     lambda c: (lambda j: [("ir_obj", j), ("agir", j, "look_outside"), ("pausa", 2.5)])(_janela_aleatoria())),
+    ("Preparando uma tela nova", lambda c: c.w.objects["easel"].state == "painted",
+     lambda c: [("ir_obj", "easel"), ("agir", "easel", "clean")]),
+    ("Fazendo um lanchinho", lambda c: "cozinha" in c.mundos and _mercado.quantidade_na_despensa() > 0,
+     lambda c: [*c._trajeto("casa", "cozinha"), ("descricao", "Fazendo um lanchinho"),
+                *_pegar_na_geladeira(), ("ir_obj", "bancada"), ("agir", "bancada", "lanche"), ("carregar", "lanche"),
+                *_comer_na_mesa("lanche", "Beliscando um lanchinho", 5.0),
+                ("descricao", "Voltando para a sala"), *c._trajeto("cozinha", "casa")]),
 ]
+
+# Na cozinha, sem nada para fazer (depois de comer ou de guardar as compras)
+HABITOS_COZINHA = [
+    ("Conferindo a despensa", lambda c: True,
+     lambda c: [("ir_obj", "despensa"), ("agir", "despensa", "olhar"), ("pausa", 2.5)]),
+    ("Espiando a geladeira", lambda c: True,
+     lambda c: [*_pegar_na_geladeira(2.0)]),
+    ("Olhando pela janela da cozinha", lambda c: True,
+     lambda c: [("ir_obj", "bancada"), ("agir", "bancada", "look_outside"), ("pausa", 2.5)]),
+    ("Voltando para a sala", lambda c: True,
+     lambda c: c._trajeto("cozinha", "casa")),
+    ("Voltando para a sala", lambda c: True,         # duas vezes: ele não mora na cozinha
+     lambda c: c._trajeto("cozinha", "casa")),
+]
+
+
+def _pegar_na_geladeira(tempo=0.8):
+    return [("ir_obj", "geladeira"), ("agir", "geladeira", "abrir"), ("pausa", tempo),
+            ("agir", "geladeira", "fechar")]
+
+
+def _comer_na_mesa(tipo, descricao, tempo):
+    """Do prato nas mãos até a louça lavada: serve na mesa, senta, come, levanta e leva o prato para a pia."""
+    return [("ir_obj", "cadeira_steve"), ("auto", "mesa_prato", f"servir_{tipo}"), ("carregar", None),
+            ("sentar", "cadeira_steve", None), ("descricao", descricao), ("pausa", tempo * 0.5),
+            ("auto", "mesa_prato", "comer"), ("pausa", tempo * 0.5), ("levantar",),
+            ("auto", "mesa_prato", "recolher"), ("carregar", "comido"), ("descricao", "Lavando a louça"),
+            ("ir_obj", "bancada"), ("carregar", None), ("agir", "bancada", "lavar"), ("aguardar_obj", "bancada")]
+
+
+PASSEIOS = {"casa": "Passeando pela sala", "cozinha": "Passeando pela cozinha",
+            "mercado": "Passeando pelos corredores"}
+
+MEXENDO = ["Mexendo a panela", "Provando o tempero", "Picando os ingredientes", "Cozinhando no fogão",
+           "Esperando ferver"]
 
 
 FALAS_CIDA = [
@@ -88,22 +147,23 @@ def _secao_aleatoria():
 
 # Enquanto escolhe as compras (o cérebro pensando), ele passeia pelo mercado
 HABITOS_MERCADO = [
-    ("Olhando as prateleiras", lambda w: True,
-     lambda w: (lambda o: [("ir_obj", o), ("agir", o, "olhar"), ("pausa", 3.0)])(_secao_aleatoria())),
-    ("Conferindo os preços", lambda w: True,
-     lambda w: (lambda o: [("ir_obj", o), ("agir", o, "olhar"), ("pausa", 4.0)])(_secao_aleatoria())),
-    ("Sentindo o cheirinho de pão", lambda w: True,
-     lambda w: [("ir_obj", "balcao_padaria"), ("agir", "balcao_padaria", "olhar"), ("pausa", 3.5)]),
-    ("Conversando com a Dona Cida", lambda w: w.objects["caixa"].state == "livre",
-     lambda w: [("ir_obj", "caixa"), ("agir", "caixa", "cumprimentar"), ("aviso", random.choice(FALAS_CIDA)),
+    ("Olhando as prateleiras", lambda c: True,
+     lambda c: (lambda o: [("ir_obj", o), ("agir", o, "olhar"), ("pausa", 3.0)])(_secao_aleatoria())),
+    ("Conferindo os preços", lambda c: True,
+     lambda c: (lambda o: [("ir_obj", o), ("agir", o, "olhar"), ("pausa", 4.0)])(_secao_aleatoria())),
+    ("Sentindo o cheirinho de pão", lambda c: True,
+     lambda c: [("ir_obj", "balcao_padaria"), ("agir", "balcao_padaria", "olhar"), ("pausa", 3.5)]),
+    ("Conversando com a Dona Cida", lambda c: c.w.objects["caixa"].state == "livre",
+     lambda c: [("ir_obj", "caixa"), ("agir", "caixa", "cumprimentar"), ("aviso", random.choice(FALAS_CIDA)),
                 ("pausa", 3.0)]),
 ]
 
 
 class Corpo:
-    def __init__(self, world, steve):
+    def __init__(self, world, steve, mundos=None):
         self.w = world
         self.casa = world            # o mundo da casa (o atual pode ser outro, ex.: o mercado)
+        self.mundos = mundos or {"casa": world}     # todos os cenários: casa, cozinha, mercado
         self.cena = "casa"
         self.trocar_cena = None      # callback do app: trocar_cena(nome) faz a transição e chama mudar_mundo
         self._esperando_cena = False
@@ -118,6 +178,10 @@ class Corpo:
         self._habito = False
         self._mapa = None
 
+    @property
+    def cozinha(self):
+        return self.mundos.get("cozinha")
+
     # ------------------------------------------------------------------ estado
     @property
     def ocupado(self):
@@ -131,13 +195,47 @@ class Corpo:
         if self.s.mode in ("sitting", "sleeping"):
             self.s.stand_up()
 
+    # ------------------------------------------------------------------ de um cômodo para o outro
+    def _trajeto(self, origem, destino):
+        """Passos para ir de um cenário a outro (sala <-> cozinha pela passagem; do mercado, pela porta da rua)."""
+        if origem == destino:
+            return []
+        if origem == "mercado":
+            return self._sair_do_mercado() + self._trajeto("casa", destino)
+        if origem == "casa" and destino == "cozinha" and self.cozinha:
+            antes, vao = PASSAGEM_SALA
+            return [("ir", antes), ("ir", vao), ("cena", "cozinha"), ("ir", PASSAGEM_COZINHA[0]),
+                    ("luz_cozinha", True)]
+        if origem == "cozinha":
+            antes, vao = PASSAGEM_COZINHA
+            passos = [("luz_cozinha", False), ("ir", antes), ("ir", vao), ("cena", "casa"),
+                      ("ir", PASSAGEM_SALA[0])]
+            return passos + self._trajeto("casa", destino)
+        return []
+
+    def _sair_do_mercado(self):
+        return [("descricao", "Voltando para casa"),
+                ("auto", "porta_mercado", "open"), ("aguardar_obj", "porta_mercado"),
+                ("ir", (128, 204)), ("cena", "casa"),
+                ("ir", (128, 184)), ("agir", "door_south", "close")]
+
     # ------------------------------------------------------------------ roteiros
     def iniciar_atividade(self, tipo, ao_chegar=None):
         """Monta e começa o roteiro de uma atividade do cérebro."""
         self.parar()
         self.levantar()
+        self._largar_prato()
         self.descricao = "Indo " + NOMES_ATIVIDADE.get(tipo, tipo)
-        passos = self._voltar_para_casa() if self.cena != "casa" else []
+        if tipo == "cozinhar" and self.cozinha:
+            passos = []
+            if self.cena != "cozinha":                # saindo da sala: apaga a luz e o computador antes
+                passos += self._trajeto(self.cena, "casa") + self._preparar_ambiente(tipo)
+                passos += self._trajeto("casa", "cozinha")
+            passos += [("descricao", "Pegando os ingredientes"), *_pegar_na_geladeira(1.2), ("ir_obj", "bancada"),
+                       ("agir", "bancada", "cozinhar"), ("sinal", ao_chegar, FAZENDO[tipo])]
+            self.passos = passos
+            return
+        passos = self._trajeto(self.cena, "casa")
         if tipo == "ir_ao_mercado":
             self.passos = passos + self._ir_ao_mercado(ao_chegar)
             return
@@ -145,7 +243,7 @@ class Corpo:
 
         if tipo in ("pesquisar", "procurar_livro", "procurar_musica"):
             passos += [("ir_obj", "desk_computer")]
-            if self.w.objects["desk_computer"].state != "on":
+            if self.casa.objects["desk_computer"].state != "on":
                 passos += [("agir", "desk_computer", "turn_on")]
             passos += [("sentar", "desk_computer", None)]
 
@@ -166,7 +264,7 @@ class Corpo:
             passos += [("ir_obj", "bed"), ("agir", "bed", "sleep")]
 
         else:  # refletir e qualquer outra coisa
-            if self.w.objects["record_player"].state == "off":
+            if self.casa.objects["record_player"].state == "off":
                 passos += [("ir_obj", "record_player"), ("agir", "record_player", "play")]
             passos += [("ir_obj", "window_right"), ("agir", "window_right", "look_outside")]
 
@@ -182,7 +280,8 @@ class Corpo:
             passos += [("ir_obj", "desk_computer"), ("agir", "desk_computer", "turn_off")]
 
         noite = self.casa.sky_kind() == "noite"
-        quer_luz = noite and tipo not in ("descansar", "dormir", "ir_ao_mercado")   # saindo: apaga a luz
+        saindo = ("descansar", "dormir", "ir_ao_mercado", "cozinhar")    # saindo da sala: apaga a luz
+        quer_luz = noite and tipo not in saindo
         luz_acesa = casa["light_switch"].state == "on"
         if quer_luz != luz_acesa:
             passos += [("ir_obj", "light_switch"),
@@ -198,6 +297,45 @@ class Corpo:
         if tipo in ("dormir", "ir_ao_mercado") and casa["record_player"].state == "on":
             passos += [("ir_obj", "record_player"), ("agir", "record_player", "stop")]
         return passos
+
+    # ------------------------------------------------------------------ cozinha
+    def servir_refeicao(self, receita, ao_terminar=None):
+        """O cérebro escolheu a receita: apaga o fogo, leva o prato à mesa, come e lava a louça.
+        ao_terminar é chamado no fim (a mente espera por isso para decidir de novo)."""
+        indo = any(p[0] == "cena" and p[1] == "cozinha" for p in self.passos)
+        if not self.cozinha or (self.cena != "cozinha" and not indo):
+            if ao_terminar:
+                ao_terminar()
+            return
+        # "servir" só funciona com o fogo aceso: sem ele o passo não faz nada
+        if not receita:                               # despensa vazia: só apaga o fogo
+            passos = [("ir_obj", "bancada"), ("agir", "bancada", "servir"),
+                      ("aviso", "A despensa está vazia..."), ("pausa", 1.0), ("sinal", ao_terminar, "")]
+        else:
+            tipo = receita.get("tipo") if receita.get("tipo") in QUADRO_PRATO else "prato"
+            nome = receita.get("nome", "a comida")
+            passos = [("descricao", f"Terminando: {nome}"), ("ir_obj", "bancada"), ("agir", "bancada", "servir"),
+                      ("aviso", f"{nome} está pronto!"), ("carregar", tipo),
+                      ("descricao", f"Levando {nome.lower()} para a mesa"),
+                      *_comer_na_mesa(tipo, f"Comendo {nome.lower()}", 10.0), ("sinal", ao_terminar, "")]
+        if indo:                                      # ainda a caminho do fogão: come depois de chegar
+            self.passos += passos
+        else:
+            self.parar()
+            self.levantar()
+            self.passos = passos
+
+    def _largar_prato(self):
+        """Interrompido no meio da refeição: o prato some das mãos, a mesa é tirada e o fogo apagado."""
+        self.s.prato = None
+        if not self.cozinha:
+            return
+        obj = self.cozinha.objects
+        if obj["mesa_prato"].state != "nada":
+            obj["mesa_prato"].state = "nada"
+        for oid, livre in (("bancada", "livre"), ("geladeira", "fechada")):
+            if obj[oid].state != livre:
+                obj[oid].anim, obj[oid].state = None, livre
 
     # ------------------------------------------------------------------ mercado
     def _ir_ao_mercado(self, ao_chegar):
@@ -231,7 +369,7 @@ class Corpo:
         passos += [("agir", "caixa", "encerrar"), ("pago",)]
         if fala:
             passos += [("aviso", f'Steve: "{fala}"'), ("pausa", 2.0)]
-        passos += self._voltar_para_casa(ao_terminar, do_mercado=True)
+        passos += self._voltar_do_mercado(ao_terminar)
         if indo:                         # ainda chegando: as compras ficam para depois da chegada
             self.passos += passos
         else:
@@ -239,29 +377,31 @@ class Corpo:
             self.levantar()
             self.passos = passos
 
-    def _voltar_para_casa(self, ao_terminar=None, do_mercado=None):
-        do_mercado = self.cena == "mercado" if do_mercado is None else do_mercado
-        passos = []
-        if do_mercado:
-            passos += [("descricao", "Voltando para casa"),
-                       ("auto", "porta_mercado", "open"), ("aguardar_obj", "porta_mercado"),
-                       ("ir", (128, 204)), ("cena", "casa"),
-                       ("ir", (128, 184)), ("agir", "door_south", "close"),
-                       ("descricao", "Guardando as compras"), ("ir", GUARDAR_COMPRAS), ("gesto", "left"),
-                       ("guardar",), ("pausa", 1.0)]
+    def _voltar_do_mercado(self, ao_terminar=None):
+        """Volta para casa e leva a sacolinha até a cozinha: guarda tudo na geladeira."""
+        passos = self._sair_do_mercado()
+        if self.cozinha:
+            passos += [("descricao", "Levando as compras para a cozinha"), *self._trajeto("casa", "cozinha"),
+                       ("descricao", "Guardando as compras"), ("ir_obj", "geladeira"),
+                       ("agir", "geladeira", "abrir"), ("pausa", 0.6), ("guardar",), ("pausa", 1.0),
+                       ("agir", "geladeira", "fechar")]
+        else:
+            passos += [("guardar",)]
         passos.append(("sinal", ao_terminar, ""))
         return passos
 
     def mudar_mundo(self, world, nome):
         """Chamado pelo app no meio da transição: o Steve passa a viver em outro cenário."""
+        origem = self.cena
         self.w, self.cena = world, nome
         self.s.w = world
         self._mapa, self.caminho = None, []
         self._esperando_cena = False
-        x, y, direcao, porta = ENTRADAS[nome]
+        sp = world.scene["spawn"]
+        x, y, direcao, porta = ENTRADAS.get((nome, origem), (sp["x"], sp["y"], sp.get("facing", "down"), None))
         self.s.x, self.s.y, self.s.facing, self.s.mode = float(x), float(y), direcao, "free"
         self.s._set("idle_" + direcao)
-        porta = world.objects.get(porta)
+        porta = world.objects.get(porta) if porta else None
         if porta and porta.state != "open":          # ele acabou de passar por ela
             porta.anim, porta.state = None, "open"
 
@@ -366,11 +506,21 @@ class Corpo:
         elif tipo == "pago":
             self.passos.pop(0)
             self.compras_pagas = True
+        elif tipo == "carregar":              # o prato nas mãos (None = larga)
+            self.passos.pop(0)
+            self.s.prato = QUADRO_PRATO.get(passo[1]) if passo[1] else None
+        elif tipo == "luz_cozinha":          # entrando à noite: acende; saindo: apaga (decidido na hora)
+            self.passos.pop(0)
+            luz = self.w.objects.get("interruptor_cozinha")
+            if luz:
+                quer = passo[1] and self.w.sky_kind() == "noite"
+                if (luz.state == "on") != quer:
+                    self.passos[:0] = [("ir_obj", luz.id), ("agir", luz.id, "turn_on" if quer else "turn_off")]
         elif tipo == "guardar":
             self.passos.pop(0)
             if self.s.sacola:
-                self.w.say("Compras guardadas no armário")
-                self.w.effects.append({"anim": "fx_interact", "x": self.s.x - 20, "y": self.s.y - 26, "t": 0.0})
+                self.w.say("Compras guardadas na geladeira")
+                self.w.effects.append({"anim": "fx_interact", "x": self.s.x - 8, "y": self.s.y - 40, "t": 0.0})
             self.s.sacola, self.compras_pagas = None, False
         else:
             self.passos.pop(0)
@@ -401,22 +551,28 @@ class Corpo:
             self.ocioso = 0.0
             return (0, 0)
         self.ocioso += dt
+        bancada = self.w.objects.get("bancada")
+        if bancada and bancada.state == "cozinhando":    # fogo aceso: não sai de perto do fogão
+            if self.ocioso > 2.5:
+                self.ocioso = 0.0
+                self.passos = [("ir_obj", "bancada"), ("gesto", "up"), ("descricao", random.choice(MEXENDO))]
+            return (0, 0)
         no_mercado = self.cena == "mercado"
         if self.ocioso > (4.0 if no_mercado else 7.0):
             self.ocioso = 0.0
-            opcoes = [h for h in (HABITOS_MERCADO if no_mercado else HABITOS) if h[1](self.w)]
+            habitos = {"mercado": HABITOS_MERCADO, "cozinha": HABITOS_COZINHA}.get(self.cena, HABITOS)
+            opcoes = [h for h in habitos if h[1](self)]
             if opcoes and random.random() < (0.7 if no_mercado else 0.55):
                 nome, _, passos = random.choice(opcoes)
                 self.descricao, self._habito = nome, True
-                self.passos = passos(self.w)
+                self.passos = passos(self)
                 return (0, 0)
             livres = self._celulas_livres()
             if livres:
                 gx, gy = random.choice(livres)
                 self.caminho = self.rota((self.s.x, self.s.y), (gx * GRADE, gy * GRADE)) or []
-                passeio = "Passeando pelos corredores" if no_mercado else "Passeando pela sala"
-                self.descricao = passeio if self.caminho else ""
-        elif not self.caminho and self.descricao in ("Passeando pela sala", "Passeando pelos corredores"):
+                self.descricao = PASSEIOS[self.cena] if self.caminho else ""
+        elif not self.caminho and self.descricao in PASSEIOS.values():
             self.descricao = ""
         return (0, 0)
 
@@ -458,7 +614,8 @@ class Corpo:
         return livre
 
     def _celulas_livres(self):
-        return list(self._grade())
+        """Onde dá para passear: fora dos vãos das portas nas paredes laterais."""
+        return [c for c in self._grade() if 16 <= c[0] * GRADE <= 236]
 
     def _mais_proxima(self, livre, x, y):
         c = (round(x / GRADE), round(y / GRADE))

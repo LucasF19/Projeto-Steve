@@ -1,0 +1,51 @@
+{
+ "schema": "steve_world/objects_extra@1",
+ "note": "Gerado por tools/build_cozinha.py: a passagem da sala para a cozinha (data/cozinha).",
+ "objects": [
+  {
+   "id": "passagem_cozinha",
+   "name": "Passagem para a cozinha",
+   "type": "decor",
+   "render_layer": "wall_mounted",
+   "editor_layer": "Moveis",
+   "sprite": {
+    "file": "furniture/passagem_cozinha.png",
+    "frame_size": [
+     16,
+     32
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 240,
+    "y": 74
+   },
+   "sort_y": 0,
+   "collision": null,
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default"
+  }
+ ],
+ "static_collision_replace": {
+  "wall_east": [
+   {
+    "id": "wall_east_a",
+    "x": 240,
+    "y": 0,
+    "w": 16,
+    "h": 74
+   },
+   {
+    "id": "wall_east_b",
+    "x": 240,
+    "y": 106,
+    "w": 16,
+    "h": 118
+   }
+  ]
+ }
+}

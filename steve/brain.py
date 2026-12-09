@@ -6,6 +6,7 @@ from collections import Counter
 from .personality import STEVE
 from . import interior as _interior
 from . import mercado as _mercado
+from . import cozinha as _cozinha
 from .memory import (
     recuperar_memorias,
     salvar_memoria,
@@ -21,8 +22,6 @@ try:
 except ImportError:
     buscar_conhecimentos = None
     salvar_conhecimento = None
-    
-teste = [{'titulo': 'Steve Jobs', 'descricao': 'Steven Paul Jobs (São Francisco, 24 de fevereiro de 1955 – Palo Alto, 5 de outubro de 2011) foi um inventor, empresário e magnata norte-americano do setor da informática. Notabilizou-se como cofundador, presidente e diretor-executivo da Apple Inc. e por revolucionar seis indústrias: computadores pessoais, filmes de animação, música, telefones, tablets e publicações digitais. Além de sua ligação com a Apple, foi diretor-executivo da empresa de animação por computação gráfica Pixar, e acionista individual máximo da The Walt Disney Company. Morreu no dia 5 de outubro de 2011, aos 56 anos de idade, devido a um câncer pancreático.No final da década de 1970, Jobs, em parceria com Steve Wozniak e Mike Markkula, entre outros, desenvolveu e comercializou uma das primeiras linhas de computadores pessoais de sucesso, a série Apple II. No começo da década de 1980, ele estava entre os primeiros a perceber o potencial comercial da interface gráfica do usuário guiada pelo mouse, o que levou à criação do Macintosh.Após perder uma disputa de poder com a mesa diretora em 1985, Jobs foi demitido da Apple e fundou a NeXT, uma companhia de desenvolvimento de plataformas direcionadas aos mercados de educação superior e administração. A compra da NeXT pela Apple em 1996 levou Jobs de volta à companhia que ele ajudara a fundar, sendo então seu CEO de 1997 a 2011, ano em que anunciou sua renúncia ao cargo, recomendando Tim Cook como sucessor.Em 2015, houve o lançamento do filme biográfico Steve Jobs, que conta parte da vida do cofundador da Apple Inc., remetendo a lançamentos feitos no período entre 1984 e 1998, como o Apple Macintosh, NeXT Computer e o iMac G3. A produção teve sua estreia, em 5 de setembro, no Tellurid Film Festival. A atriz Kate Winslet ganhou o Globo de Ouro e o BAFTA como melhor atriz-coadjuvante por seu papel, além de ter sido nomeada também para o Óscar na mesma categoria. O ator Michael Fassbender também concorreu ao Óscar de Melhor Ator, por interpretar Jobs. O filme ganhou o Globo de Ouro de melhor roteiro, escrito por Aaron Sorkin.', 'url': 'https://pt.wikipedia.org/wiki/Steve_Jobs'}, {'titulo': 'Steve Jobs', 'descricao': 'Steven Paul Jobs (February 24, 1955 – October 5, 2011) was an American entrepreneur, inventor, and technology executive renowned for co-founding Apple Inc.', 'url': 'https://grokipedia.com/page/Steve_Jobs'}]
 
 MODELO = "qwen3:8b"
 OLLAMA_URL = "http://localhost:11434/api/chat"
@@ -38,6 +37,7 @@ ACOES_VALIDAS = {
     "ler",
     "procurar_musica",
     "ir_ao_mercado",
+    "cozinhar",
 }
 
 def contexto_steve():
@@ -123,6 +123,19 @@ TEMPO_CONEXAO = 10
 TEMPO_SEM_RESPOSTA = 900
 
 
+# O modelo roda no processador: ler o prompt é a parte mais lenta (~17 tokens/s; 3000 tokens = 3 min).
+# Por isso toda chamada começa com a MESMA mensagem de sistema (personalidade + diário): o Ollama
+# guarda o que já leu e, se o começo for igual ao da chamada anterior, só lê o que vem depois.
+JANELA_CONTEXTO = 8192      # o padrão (4096) cortava o começo dos prompts maiores
+MANTER_CARREGADO = "30m"    # sem isso o modelo sai da memória depois de 5 min parado (e perde o que já leu)
+
+
+def mensagem_sistema():
+    """Quem o Steve é e o que viveu nos últimos dias: muda pouco, então fica no começo de toda chamada."""
+    return (f"{contexto_steve()}\n\n"
+            f"Do seu diário (o que viveu nos últimos dias):\n    {lembranca_longa()}")
+
+
 def consultar_ia(
     prompt,
     formato_json=False,
@@ -133,16 +146,16 @@ def consultar_ia(
     dados = {
         "model": MODELO,
         "messages": [
-            {
-                "role": "user",
-                "content": prompt
-            }
+            {"role": "system", "content": mensagem_sistema()},
+            {"role": "user", "content": prompt},
         ],
         "think": False,
         "stream": True,
+        "keep_alive": MANTER_CARREGADO,
         "options": {
             "num_predict": num_predict,
-            "temperature": temperatura
+            "temperature": temperatura,
+            "num_ctx": JANELA_CONTEXTO,
         }
     }
 
@@ -261,7 +274,7 @@ def extrair_assuntos(texto):
     try:
         return consultar_ia(
             prompt,
-            num_predict=120,
+            num_predict=40,             # só uma lista curta de termos
             temperatura=0.2
         ).strip()
     except requests.RequestException as erro:
@@ -365,15 +378,12 @@ def pensar(mensagem, contexto="", conversa_recente=""):
     memoria_relevante = consultar_propria_memoria(mensagem)
 
     prompt = f"""
-    {contexto_steve()}
 
     {contexto}
 
     COMO VOCÊ ESTÁ:
     {como_estou()}
 
-    Do seu diário (os últimos dias):
-    {lembranca_longa()}
 
     Suas lembranças recentes:
     {historico}
@@ -421,7 +431,6 @@ def pensar_autonomamente():
     memoria_relevante = consultar_propria_memoria(historico)
 
     prompt = f"""
-    {contexto_steve()}
 
     Suas lembranças recentes:
     {historico}
@@ -480,6 +489,8 @@ DESCRICAO_ACOES = {
     "ir_ao_mercado": ("ir_ao_mercado: sair de casa e ir a pé até o mercadinho do bairro, escolher coisas para a "
                       "despensa (frutas, pão, ingredientes para uma receita...) e passar no caixa, onde trabalha a "
                       f"{_mercado.CAIXA}, uma capivara simpática. Bom para tomar um ar e variar a rotina."),
+    "cozinhar": ("cozinhar: ir até a cozinha, preparar uma receita com o que tem na despensa e comer na mesa "
+                 "de jantar. Mata a fome e é um jeito gostoso de criar com as mãos."),
 }
 
 
@@ -508,11 +519,15 @@ def decidir(contexto_mundo="", necessidades=None):
     intencao = intencoes[0] if intencoes else "Nenhuma intenção registrada."
     if _mercado.aberto(nec.hora_atual()):
         disponiveis.add("ir_ao_mercado")
+    if _cozinha.tem_ingredientes():
+        disponiveis.add("cozinhar")
 
     interior = _interior.atual()
     bonus = interior.bonus_atividades()
     # despensa vazia ou vontade de sair ("ir ao mercado", "dar uma volta lá fora") puxam para o mercado
-    bonus["ir_ao_mercado"] = bonus.get("ir_ao_mercado", 0) + _mercado.vontade(intencao)
+    bonus["ir_ao_mercado"] = bonus.get("ir_ao_mercado", 0) + _mercado.vontade(intencao, nec.valores["fome"])
+    if _mercado.quer_cozinhar(intencao):               # tinha pensado em cozinhar algo
+        bonus["cozinhar"] = bonus.get("cozinhar", 0) + 25
     acoes_disponiveis = nec.acoes_possiveis(disponiveis, livros_pendentes=len(livros), bonus=bonus)
     descricao_acoes = "\n    ".join("- " + DESCRICAO_ACOES[a] for a in acoes_disponiveis)
 
@@ -567,8 +582,15 @@ def decidir(contexto_mundo="", necessidades=None):
     (ex.: ingredientes para um bolo, frutas para a semana, um lanche).
     """
 
+    secao_cozinha = ""
+    if "cozinhar" in acoes_disponiveis:
+        secao_cozinha = f"""
+    Na sua despensa tem: {_mercado.descrever_despensa()}.
+    Receitas que dá para fazer com isso: {_cozinha.sugestoes_texto()} (mas você pode inventar outra).
+    Se escolher cozinhar, escreva na consulta o que quer preparar.
+    """
+
     prompt = f"""
-    {contexto_steve()}
 
     {contexto_mundo}
 
@@ -580,8 +602,6 @@ def decidir(contexto_mundo="", necessidades=None):
     {intencao}
     {secao_projeto}
 
-    Do seu diário (o que viveu nos últimos dias):
-    {lembranca_longa()}
 
     Suas lembranças recentes:
     {historico}
@@ -604,6 +624,7 @@ def decidir(contexto_mundo="", necessidades=None):
     {secao_leitura}
     {secao_musica}
     {secao_mercado}
+    {secao_cozinha}
     Se escolher procurar_livro, escreva na consulta o tema ou tipo de livro que quer encontrar.
     Se escolher revisitar_memoria, escreva na consulta o assunto que quer recordar.
     Para as outras atividades, deixe a consulta vazia.
@@ -635,7 +656,8 @@ def decidir(contexto_mundo="", necessidades=None):
         if tipo not in acoes_disponiveis:
             raise ValueError(f"Ação indisponível agora: {tipo}")
 
-        if tipo in {"pesquisar", "revisitar_memoria", "ler", "procurar_livro", "procurar_musica", "ir_ao_mercado"}:
+        if tipo in {"pesquisar", "revisitar_memoria", "ler", "procurar_livro", "procurar_musica", "ir_ao_mercado",
+                    "cozinhar"}:
             if not isinstance(consulta, str):
                 consulta = ""
         else:
@@ -664,7 +686,6 @@ def escolher_compras(desejo=""):
     o que combina com o desejo e o que falta em casa (as compras não podem deixar de acontecer:
     o corpo dele está no mercado esperando)."""
     prompt = f"""
-    {contexto_steve()}
 
     COMO VOCÊ ESTÁ:
     {como_estou()}
@@ -707,6 +728,56 @@ def escolher_compras(desejo=""):
     return {"compras": compras, "plano": plano, "fala_caixa": fala}
 
 
+def escolher_receita(desejo=""):
+    """Na cozinha: o Steve inventa (ou lembra) uma receita com o que tem na despensa.
+    Devolve {"nome", "tipo", "ingredientes": [ids], "passos", "comentario"} ou None se a despensa
+    estiver vazia. Se o Ollama falhar, faz uma receita simples que ele já conhece (o corpo dele está
+    no fogão esperando)."""
+    receita = None
+    if not _cozinha.tem_ingredientes():
+        return None
+    ultimas = ", ".join(_cozinha.ultimas(4)) or "nenhuma ainda"
+    prompt = f"""
+
+    COMO VOCÊ ESTÁ:
+    {como_estou()}
+
+    Você está na cozinha da sua casa, na frente do fogão, com fome.
+    O que você estava com vontade de preparar: {desejo or "nada específico: algo gostoso com o que tiver"}
+
+    O QUE TEM NA SUA DESPENSA (id e nome):
+    {", ".join(f"{i} ({_mercado.POR_ID[i]['nome']})" for i, q in _mercado.despensa()["itens"].items()
+               if q > 0 and i in _mercado.POR_ID)}
+
+    Receitas que você conhece e que dá para fazer agora: {_cozinha.sugestoes_texto()}
+    Suas últimas receitas: {ultimas} (varie, se der).
+
+    Escolha UMA receita simples, usando SOMENTE ingredientes da despensa (pelo menos um).
+    Pode imaginar que tem sal, água e temperos básicos em casa.
+
+    Responda exclusivamente em JSON válido:
+
+    {{
+        "nome": "nome da receita",
+        "tipo": "prato, doce, sopa ou lanche",
+        "ingredientes": ["id", "id"],
+        "passos": ["passo curto", "passo curto", "passo curto"],
+        "comentario": "como ficou e o gosto que teve, em uma ou duas frases, na primeira pessoa",
+        "sentimento": "uma palavra sobre como você se sente comendo",
+        "nota_sentimento": 0
+    }}
+    (nota_sentimento: de -5, muito mal, a 5, muito bem)
+    """
+    try:
+        r = extrair_json(consultar_ia(prompt, formato_json=True, num_predict=450, temperatura=0.8))
+        receita = _cozinha.validar(r, desejo)
+        _aplicar_interior({"sentimento": r.get("sentimento"), "nota_sentimento": r.get("nota_sentimento")},
+                          f"comendo {receita['nome'].lower()}" if receita else "na cozinha")
+    except Exception as erro:                       # sem cérebro, a comida sai do mesmo jeito
+        print(f"Erro ao escolher a receita: {erro}")
+    return receita or _cozinha.receita_reserva(desejo)
+
+
 def _lembrancas_variadas(limite=8):
     """Lembranças para sonhos/reflexões: pega de vários tipos, não só pesquisas."""
     linhas = []
@@ -723,7 +794,6 @@ def sonhar():
 
     territorios = sementes(2)
     prompt = f"""
-    {contexto_steve()}
 
     Você está dormindo na sua cama e sonhando.
 
@@ -779,7 +849,6 @@ def sonhar():
 def descansar_pensando():
     """Um descanso acordado: a mente vaga e Steve pensa no que fazer depois."""
     prompt = f"""
-    {contexto_steve()}
 
     Você está descansando na poltrona, de olhos semicerrados, sem pressa.
 
@@ -818,15 +887,12 @@ def descansar_pensando():
 def refletir_livremente():
     """Reflexão de verdade: ligar ideias, formar opiniões, perceber padrões."""
     prompt = f"""
-    {contexto_steve()}
 
     Você está à janela, com um disco tocando, refletindo com calma.
 
     Como você está:
     {como_estou()}
 
-    Do seu diário (os últimos dias):
-    {lembranca_longa()}
 
     O que viveu e aprendeu recentemente:
     {_lembrancas_variadas(8)}
@@ -889,7 +955,6 @@ def consolidar_dia(maximo=30):
     lembrancas = "\n    ".join(f"[{tipo}] {' '.join(str(conteudo).split())[:220]}"
                                for _, tipo, conteudo, _ in vividas)
     prompt = f"""
-    {contexto_steve()}
 
     Vai dormir. Antes, você escreve no seu diário sobre o que viveu desde a última vez que escreveu.
 
@@ -931,13 +996,10 @@ def consolidar_dia(maximo=30):
 def puxar_assunto(motivo, ocorrido=""):
     """O Steve puxa conversa com o Lucas por conta própria. Devolve a fala."""
     prompt = f"""
-    {contexto_steve()}
 
     COMO VOCÊ ESTÁ:
     {como_estou()}
 
-    Do seu diário (os últimos dias):
-    {lembranca_longa()}
 
     Suas lembranças recentes:
     {montar_historico()}
@@ -1072,7 +1134,6 @@ def interpretar_pesquisa(consulta, resultados):
 
 def planejar_desenho(inspiracao=""):
     prompt = f"""
-    {contexto_steve()}
 
     Você desenha à mão livre, com lápis de cor, como quem rabisca
     no Paint: as linhas saem tortas e o preenchimento é rabiscado.
@@ -1207,7 +1268,6 @@ def interpretar_memoria(consulta):
         """
 
     prompt = f"""
-    {contexto_steve()}
 
     Você decidiu revisitar uma lembrança antiga.
 
@@ -1251,7 +1311,6 @@ def interpretar_memoria(consulta):
 
 def interpretar_leitura(titulo, trecho, resumo_anterior):
     prompt = f"""
-    {contexto_steve()}
 
     Você está lendo o livro "{titulo}".
 
@@ -1309,7 +1368,6 @@ def interpretar_leitura(titulo, trecho, resumo_anterior):
 
 def gerar_novas_duvidas(consulta, conclusao):
     prompt = f"""
-    {contexto_steve()}
 
     Você acabou de investigar um assunto.
 
@@ -1420,7 +1478,6 @@ def escolher_livro_online(tema, candidatos):
         f"{i + 1}. {c['titulo']}" + (f" — {c['autor']}" if c.get("autor") else "") + f" ({c['idioma']})"
         for i, c in enumerate(candidatos))
     prompt = f"""
-    {contexto_steve()}
 
     Você procurou na internet um livro gratuito sobre: {tema}
     Encontrou estes livros:
@@ -1476,7 +1533,6 @@ def escolher_musica(tema, candidatos):
         + (f" [{c['genero']}]" if c.get("genero") else "")
         for i, c in enumerate(candidatos))
     prompt = f"""
-    {contexto_steve()}
 
     Você procurou na internet músicas sobre / no clima de: {tema}
     Encontrou estas:

@@ -94,4 +94,36 @@ ok(s.mode == 'sitting' and s.seat.get('hidden') and w.objects['bed'].state == 's
 s.stand_up()
 ok(w.objects['bed'].state == 'empty' and (s.x, s.y) == (199.0, 176.0), 'acorda e sai pela lateral da cama')
 ok(w.objects['storage_box'].pos == (56, 186), 'caixa realocada para dar espaço à cama')
+
+# 9) a cozinha é um cenário separado (data/cozinha), ligado à sala por uma passagem na parede da direita
+import os
+from world import DATA_DIR
+ok('bancada' not in w.objects and 'mesa' not in w.objects, 'a sala não tem mais fogão nem mesa de jantar')
+ok(not w.blocked(s.feet_rect(x=250, y=90)), 'vão da passagem aberto na parede direita da sala')
+ok(w.blocked(s.feet_rect(x=250, y=150)), 'o resto da parede direita continua fechado')
+ok(not w.blocked(Steve(World()).feet_rect()), 'Steve nasce num lugar livre da sala')
+k = World(os.path.join(DATA_DIR, 'cozinha')); s = Steve(k)
+ok(not k.blocked(s.feet_rect(x=6, y=90)) and k.blocked(s.feet_rect(x=6, y=150)), 'vão da passagem na parede esquerda da cozinha')
+ok(k.blocked(s.feet_rect(x=128, y=214)), 'a cozinha não tem porta para a rua')
+for oid in ('bancada', 'cadeira_steve', 'geladeira', 'despensa', 'interruptor_cozinha'):
+    sp = k.objects[oid].data['interaction']['stand_point']
+    ok(not k.blocked(s.feet_rect(x=sp['x'], y=sp['y'])), f'dá para ficar de pé na frente de {oid}')
+s.interact_with('interruptor_cozinha', 'turn_on'); run(k, s, .6)
+ok(k.objects['luz_cozinha'].state == 'on' and any(l['id'] == 'luz_cozinha_luz' for l, _ in k.active_lights()),
+   'o interruptor acende a luz da cozinha')
+s.interact_with('geladeira', 'abrir'); run(k, s, .6)
+ok(any(l['id'] == 'geladeira_luz' for l, _ in k.active_lights()), 'geladeira aberta ilumina')
+s.interact_with('geladeira', 'fechar'); run(k, s, .6)
+s.interact_with('bancada', 'cozinhar'); run(k, s, .6)
+ok(k.objects['bancada'].state == 'cozinhando', 'fogão aceso')
+ok(any(l['id'] == 'fogao_glow' for l, _ in k.active_lights()), 'fogão ilumina a cozinha')
+s.interact_with('bancada', 'servir'); run(k, s, .6)
+ok(k.objects['bancada'].state == 'livre' and not any(l['id'] == 'fogao_glow' for l, _ in k.active_lights()),
+   'servir apaga o fogo')
+k.do_action('mesa_prato', 'servir_sopa'); ok(k.objects['mesa_prato'].state == 'sopa', 'sopa servida na mesa')
+s.interact_with('cadeira_steve', 'sentar')
+ok(s.mode == 'sitting' and s.facing == 'down', 'senta à mesa de frente para a cozinha')
+ok(k.objects['mesa'].data['sort_y'] > s.y, 'a mesa fica na frente dele sentado')
+k.do_action('mesa_prato', 'comer'); ok(k.objects['mesa_prato'].state == 'comido', 'comeu tudo')
+s.stand_up(); k.do_action('mesa_prato', 'recolher'); ok(k.objects['mesa_prato'].state == 'nada', 'mesa tirada')
 print('TODOS OS TESTES PASSARAM')

@@ -1,8 +1,3 @@
-"""Steve no modo autônomo, só no terminal (sem o mundo visual).
-
-Executar:  python autonomo.py        (Ctrl+C para encerrar)
-Para assistir o Steve na casa, use:  python mundo.py
-"""
 import time
 
 from steve.ciclo import preparar, decidir, executar_decisao

@@ -46,6 +46,8 @@ ACONTECIMENTOS = {
     "musica_nao_achada": (-8, "desapontado", "não encontrei nenhuma música"),
     "conversa": (8, "acompanhado", "o Lucas veio conversar comigo"),
     "passeio": (10, "animado", "saí de casa e fui ao mercadinho"),
+    "refeicao": (8, "satisfeito", "cozinhei e comi uma comida gostosa"),
+    "despensa_vazia": (-4, "desapontado", "fui cozinhar e não tinha nada em casa"),
 }
 
 # Palavras que aparecem em quase todo projeto e não dizem nada sobre o assunto
@@ -255,6 +257,8 @@ class Interior:
             self.acontecer("musica_nova" if saida.get("musica") else "musica_nao_achada")
         elif tipo == "ir_ao_mercado":
             self.acontecer("passeio")
+        elif tipo == "cozinhar":
+            self.acontecer("refeicao" if saida.get("receita") else "despensa_vazia")
 
         evento = self.registrar_atividade(tipo, f"{consulta} {texto[:800]}")
         if not evento:
@@ -275,7 +279,7 @@ class Interior:
             v = self.humor["valor"]
         if v <= -20:          # para baixo: procura conforto
             ajuste = {"descansar": 10, "procurar_musica": 10, "desenhar": 6, "refletir": 4, "pesquisar": -6,
-                      "ir_ao_mercado": 8}           # tomar um ar também ajuda
+                      "ir_ao_mercado": 8, "cozinhar": 8}     # tomar um ar e uma comidinha também ajudam
         elif v >= 25:         # animado: quer explorar e criar
             ajuste = {"pesquisar": 6, "desenhar": 5, "procurar_livro": 4, "ir_ao_mercado": 4}
         else:
@@ -343,6 +347,8 @@ class Interior:
             novidade = "você trouxe um livro novo para a estante"
         elif tipo == "ir_ao_mercado" and saida.get("compras"):
             novidade = "você acabou de voltar do mercadinho e quer contar o que comprou"
+        elif tipo == "cozinhar" and saida.get("receita"):
+            novidade = f"você acabou de cozinhar {saida['receita']['nome']} e quer contar como ficou"
         else:
             novidade = None
         if novidade and (saida.get("projeto_evento") or random.random() < 0.45):

@@ -176,6 +176,18 @@ def usar_algo(chance=0.3):
     return POR_ID[i]["nome"]
 
 
+def usar(ids):
+    """Cozinhando: tira da despensa um de cada produto usado."""
+    with _trava:
+        d = despensa()
+        for i in ids:
+            if d["itens"].get(i, 0) > 0:
+                d["itens"][i] -= 1
+                if d["itens"][i] <= 0:
+                    del d["itens"][i]
+        _salvar(d)
+
+
 def quantidade_na_despensa():
     return sum(q for q in despensa()["itens"].values() if q > 0)
 
@@ -187,7 +199,7 @@ def descrever_despensa():
 
 
 PALAVRAS_SAIR = ("mercado", "comprar", "compras", "sair", "la fora", "rua", "passear", "padaria", "ingrediente",
-                 "cozinhar", "receita", "despensa", "feira", "bairro", "bolo")
+                 "despensa", "feira", "bairro")
 
 
 def quer_sair(texto):
@@ -195,9 +207,25 @@ def quer_sair(texto):
     return any(p in t for p in PALAVRAS_SAIR)
 
 
-def vontade(intencao=""):
-    """Peso extra para ir ao mercado: despensa vazia e intenção de sair/comprar."""
-    extra = max(0, 8 - quantidade_na_despensa()) * 4
+PALAVRAS_COZINHAR = ("cozinhar", "receita", "bolo", "cozinha", "comer", "almoco", "jantar", "lanche", "fome",
+                     "preparar", "fogao", "sopa", "panqueca")
+
+
+def vontade(intencao="", fome=0.0):
+    """Peso extra para ir ao mercado: despensa vazia, fome sem nada em casa e intenção de sair/comprar.
+    Querer cozinhar só leva ao mercado se faltar o que cozinhar."""
+    tem = quantidade_na_despensa()
+    extra = max(0, 8 - tem) * 4
     if quer_sair(intencao):
         extra += 40
+    t = _sem_acento(intencao)
+    if tem < 3 and any(p in t for p in PALAVRAS_COZINHAR):
+        extra += 30
+    if tem == 0 and fome >= 50:              # com fome e nada em casa
+        extra += fome * 0.5
     return extra
+
+
+def quer_cozinhar(texto):
+    t = _sem_acento(texto)
+    return any(p in t for p in PALAVRAS_COZINHAR)

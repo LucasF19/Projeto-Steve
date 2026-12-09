@@ -92,7 +92,6 @@ def pesquisas():
 
 
 def _chave_pergunta(texto):
-    """Normaliza a pergunta para achar repetidas ("Como a arquitetura...?" = "como a arquitetura...")."""
     return re.sub(r"[^\w ]", "", (texto or "").lower()).strip()
 
 
@@ -164,7 +163,7 @@ NOMES_MEMORIA = {"pesquisa": "Pesquisa", "decisao": "Decisão", "curiosidade": "
                  "sonho": "Sonho", "intencao": "Intenção", "reflexao": "Reflexão", "descanso": "Descanso",
                  "criacao": "Criação", "musica": "Música", "livro": "Livro", "diario": "Diário",
                  "gosto": "Gosto", "opiniao": "Opinião", "projeto": "Projeto", "conquista": "Conquista",
-                 "usuario": "Lucas", "mercado": "Mercado"}
+                 "usuario": "Lucas", "mercado": "Mercado", "receita": "Receita"}
 
 
 # Grupos dos filtros da aba Memórias: (chave, nome, tipos). "conversa" é calculado (ver _ler_memorias).
@@ -173,7 +172,7 @@ GRUPOS_MEMORIA = [
     ("diario", "Diário", {"diario", "conquista", "projeto", "mercado"}),
     ("ideias", "Ideias", {"steve", "reflexao", "descanso", "intencao", "gosto", "opiniao", "curiosidade"}),
     ("aprendeu", "Aprendeu", {"pesquisa", "pesquisa_vazia", "leitura", "livro"}),
-    ("criou", "Criou", {"criacao", "acao", "musica"}),
+    ("criou", "Criou", {"criacao", "acao", "musica", "receita"}),
     ("sonhos", "Sonhos", {"sonho"}),
     ("conversa", "Conversas", {"conversa"}),
     ("decisoes", "Decisões", {"decisao"}),

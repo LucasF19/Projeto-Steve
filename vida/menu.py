@@ -1,9 +1,3 @@
-"""Menu de pausa (ESC): a janela não tem barra de título, então é por aqui que se sai.
-
-Opções: continuar, alternar o tema do painel, minimizar a janela e fechar o aplicativo.
-Teclado: setas para escolher, Enter para confirmar, ESC para voltar. Também funciona com o mouse.
-O Steve continua vivendo enquanto o menu está aberto.
-"""
 import pygame
 
 from casa.engine import ui
@@ -15,11 +9,10 @@ class Menu:
         self.u = fontes.u
         self.aberto = False
         self.indice = 0
-        self._botoes = []           # [(rect, ação)] do último quadro desenhado
+        self._botoes = []
         self._mouse = (-1, -1)
 
     def opcoes(self):
-        """(rótulo, dica, ação). O rótulo do tema mostra para qual tema vai trocar."""
         outro = "escuro" if ui.TEMA == "claro" else "claro"
         return [
             ("Continuar", "voltar para a casa", "continuar"),
@@ -35,7 +28,6 @@ class Menu:
         self.aberto = False
 
     def tratar(self, ev):
-        """Recebe um evento do pygame enquanto o menu está aberto. Devolve a ação escolhida ou None."""
         n = len(self.opcoes())
         if ev.type == pygame.KEYDOWN:
             if ev.key == pygame.K_ESCAPE:
@@ -59,7 +51,6 @@ class Menu:
     def desenhar(self, tela):
         u, f = self.u, self.f
         W, H = tela.get_size()
-        # escurece tudo atrás
         veu = pygame.Surface((W, H), pygame.SRCALPHA)
         veu.fill((8, 10, 16, 150))
         tela.blit(veu, (0, 0))

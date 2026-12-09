@@ -1,64 +1,71 @@
 {
  "humor": {
-  "valor": 39.39965831762145,
-  "rotulo": "orgulhoso",
-  "motivo": "terminei um desenho"
+  "valor": 40.588800000000006,
+  "rotulo": "leveza",
+  "motivo": "o sonho desta noite"
  },
  "gostos": [
   {
+   "texto": "música e equilíbrio",
+   "forca": 2.9109,
+   "quando": "2026-12-07T13:30"
+  },
+  {
    "texto": "música pop suave e reflexiva",
-   "forca": 2.72558641785,
+   "forca": 2.4875691327384133,
    "quando": "2026-12-05T14:30"
   },
   {
    "texto": "música Samba",
-   "forca": 0.5,
+   "forca": 0.4563365,
    "quando": "2026-12-05T21:18"
   },
   {
    "texto": "música Brasileira",
-   "forca": 0.485,
+   "forca": 0.44264640499999997,
    "quando": "2026-12-05T16:24"
   }
  ],
  "opinioes": [
   {
-   "texto": "A ideia de Garden Cities me fascinou porque mostra como a natureza e a cidade podem coexistir de forma equilibrada, algo que me fez pensar sobre o sonho que tive",
-   "forca": 1.97,
-   "quando": "2026-12-05T14:30"
+   "texto": "A ideia de Garden Cities me fez perceber que a cidade pode ser um lugar de harmonia, não apenas de concreto",
+   "forca": 3.7388658099999996,
+   "quando": "2026-12-07T13:30"
+  },
+  {
+   "texto": "A música pop suave e reflexiva me conecta ao céu de uma forma que me faz sentir mais leve e curioso",
+   "forca": 0.97,
+   "quando": "2026-12-06T21:27"
   }
  ],
  "projeto": {
-  "titulo": "Entender como os filmes antigos criam mundos com apenas imagens",
-  "motivo": "Quero saber como eles conseguem fazer histórias tão vivas com tão poucas coisas",
+  "titulo": "Desenhar uma cidade entre céu e floresta",
+  "motivo": "Quero expressar o equilíbrio que sinto entre a música, a cidade e a natureza",
   "atividades": [
-   "pesquisar",
-   "procurar_livro",
-   "procurar_musica",
+   "desenhar",
    "refletir",
+   "procurar_musica",
    "revisitar_memoria"
   ],
   "raizes": [
-   "anti",
-   "apen",
-   "cria",
-   "film",
-   "hist",
-   "imag",
-   "mund"
+   "cida",
+   "dese",
+   "equi",
+   "flor",
+   "musi"
   ],
-  "passos": 2,
-  "sem_progresso": 2,
-  "criado": "2026-12-05T16:52",
+  "passos": 1,
+  "sem_progresso": 0,
+  "criado": "2026-12-07T13:30",
   "historico": [
-   "pesquisar: como as constelações influenciaram artistas em música e poesia A investigação sobre como as constelações influenciaram a",
-   "ler: ilusões de ótica Lendo 'Garden Cities of To-Morrow — Sir Ebenezer Howard': Achei interessante como o autor usa exemplos "
+   "refletir: A música e o céu me conectam de uma forma leve e profunda, como se a poesia estivesse em cada nota. A cidade pode ser um"
   ]
  },
  "concluidos": [
-  "Entender como a poesia pode se misturar com a astronomia"
+  "Entender como a poesia pode se misturar com a astronomia",
+  "Entender como os filmes antigos criam mundos com apenas imagens"
  ],
- "ultimo_consolidado": 204,
- "ultima_fala": 1796576011.7202404,
- "atividades_desde_fala": 1
+ "ultimo_consolidado": 295,
+ "ultima_fala": 1796825727.1246784,
+ "atividades_desde_fala": 0
 }

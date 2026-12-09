@@ -14,12 +14,13 @@ import time
 from datetime import datetime
 
 from .config import PASTA_DADOS
-from .mercado import aberto as mercado_aberto
+from .mercado import aberto as mercado_aberto, quantidade_na_despensa
 
 ARQUIVO = PASTA_DADOS / "necessidades.json"
 
 NOMES = {
     "energia": "Energia",
+    "fome": "Fome",
     "curiosidade": "Curiosidade",
     "criatividade": "Criatividade",
     "reflexao": "Reflexão",
@@ -27,7 +28,7 @@ NOMES = {
 }
 
 # Variação por hora acordado (energia cai, vontades crescem)
-POR_HORA = {"energia": -5, "curiosidade": 6, "criatividade": 5, "reflexao": 3, "novidade": 3}
+POR_HORA = {"energia": -5, "fome": 7, "curiosidade": 6, "criatividade": 5, "reflexao": 3, "novidade": 3}
 
 # Efeito de cada atividade
 EFEITOS = {
@@ -40,8 +41,13 @@ EFEITOS = {
     "revisitar_memoria": {"energia": -4,  "reflexao": -25, "curiosidade": 6},
     "descansar":         {"energia": 28,  "reflexao": -12, "criatividade": 4},
     "dormir":            {"energia": 100, "curiosidade": 25, "criatividade": 18, "reflexao": -30, "novidade": -40},
-    "ir_ao_mercado":     {"energia": -10, "novidade": -40, "curiosidade": -6, "reflexao": 8, "criatividade": 6},
+    "ir_ao_mercado":     {"energia": -10, "novidade": -40, "curiosidade": -6, "reflexao": 8, "criatividade": 6, "fome": 4},
+    "cozinhar":          {"fome": -80, "energia": 8, "criatividade": -18, "novidade": -12, "reflexao": -4},
 }
+
+# cada atividade (fora cozinhar e dormir) dá um pouco de fome
+FOME_POR_ATIVIDADE = 4
+MIN_FOME = 30                # abaixo disso cozinhar não é oferecido
 
 # Assuntos para despertar curiosidades novas (sorteados a cada decisão e nos sonhos)
 TERRITORIOS = [
@@ -70,7 +76,8 @@ class Necessidades:
     def __init__(self, arquivo=ARQUIVO, persistir=True):
         self.arquivo = arquivo
         self.persistir = persistir
-        self.valores = {"energia": 80.0, "curiosidade": 55.0, "criatividade": 45.0, "reflexao": 35.0, "novidade": 30.0}
+        self.valores = {"energia": 80.0, "fome": 35.0, "curiosidade": 55.0, "criatividade": 45.0, "reflexao": 35.0,
+                        "novidade": 30.0}
         self.historico = []          # últimas atividades [{"tipo", "consulta", "quando"}]
         self.atualizado = time.time()
         self.hora = None             # função que devolve a hora do mundo (0..24); None = relógio real
@@ -110,6 +117,11 @@ class Necessidades:
         agora = datetime.now()
         return agora.hour + agora.minute / 60
 
+    def hora_de_comer(self):
+        """Café da manhã, almoço, lanche da tarde e jantar."""
+        h = self.hora_atual()
+        return 7 <= h < 9 or 11.5 <= h < 14 or 15.5 <= h < 17 or 18.5 <= h < 21
+
     def e_noite(self):
         h = self.hora_atual()
         return h >= 22 or h < 6
@@ -126,12 +138,19 @@ class Necessidades:
         for k, v in POR_HORA.items():
             if self.dormindo and k == "energia":
                 v = 10                       # dormindo, a energia volta em vez de cair
+            if self.dormindo and k == "fome":
+                v = 2                        # dormindo, a fome cresce bem devagar
             self._somar(k, v * horas * (0.5 if self.dormindo and k != "energia" else 1))
 
     def _somar(self, k, v):
         self.valores[k] = max(0.0, min(100.0, self.valores[k] + v))
 
     # ------------------------------------------------------------------ atividades
+    def beliscou(self, quanto=12):
+        """Comeu alguma coisinha da despensa (sem cozinhar)."""
+        self._somar("fome", -quanto)
+        self.salvar()
+
     def tipos_recentes(self, n=4):
         return [h["tipo"] for h in self.historico[-n:]]
 
@@ -141,6 +160,8 @@ class Necessidades:
         self.dormindo = tipo == "dormir"
         for k, v in EFEITOS.get(tipo, {}).items():
             self._somar(k, v)
+        if tipo not in ("cozinhar", "dormir"):
+            self._somar("fome", FOME_POR_ATIVIDADE)
         recentes = self.tipos_recentes(3)
         repeticoes = recentes.count(tipo)
         mesmo_assunto = bool(consulta) and any(
@@ -174,6 +195,8 @@ class Necessidades:
             "revisitar_memoria": v["reflexao"] * 0.6 + v["novidade"] * 0.15,
             # sair de casa: quando está entediado da rotina e com energia para andar
             "ir_ao_mercado": v["novidade"] * 0.7 + min(v["energia"], 70) * 0.15 - 12,
+            # comer: a fome manda, e a hora das refeições ajuda
+            "cozinhar": v["fome"] * 1.25 - 15 + (18 if self.hora_de_comer() else 0),
         }
         for tipo in p:                          # repetir cansa; variar anima
             n = recentes.count(tipo)
@@ -200,6 +223,8 @@ class Necessidades:
             p.pop("procurar_musica", None)                      # uma música nova de cada vez
         if "ir_ao_mercado" in self.tipos_recentes(6) or not mercado_aberto(self.hora_atual()) or v["energia"] < 30:
             p.pop("ir_ao_mercado", None)                        # mercado fechado, cansado ou acabou de ir
+        if "cozinhar" in self.tipos_recentes(2) or v["fome"] < MIN_FOME or not quantidade_na_despensa():
+            p.pop("cozinhar", None)                             # sem fome, nada em casa ou acabou de comer
         if self.e_noite():
             if v["energia"] > 90:
                 p.pop("dormir", None)                           # acabou de acordar
@@ -219,6 +244,8 @@ class Necessidades:
                                   "você está muito cansado e precisa dormir ou descansar."),
             "- Curiosidade: " + nivel(v["curiosidade"], "uma vontade forte de aprender algo.",
                                       "alguma vontade de aprender.", "você já aprendeu bastante por agora."),
+            "- Fome: " + nivel(v["fome"], "você está com muita fome, a barriga está roncando.",
+                               "você está com um pouco de fome.", "você está satisfeito."),
             "- Criatividade: " + nivel(v["criatividade"], "vontade forte de criar algo com as mãos.",
                                        "alguma vontade de criar.", "pouca vontade de criar agora."),
             "- Reflexão: " + nivel(v["reflexao"], "muita coisa na cabeça para organizar e pensar com calma.",

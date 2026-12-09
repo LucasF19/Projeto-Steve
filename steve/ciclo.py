@@ -134,6 +134,10 @@ def executar_decisao(decisao):
         for chave in ("texto", "compras", "total", "fala_caixa"):
             saida[chave] = resultado.get(chave, saida.get(chave))
 
+    elif tipo == "cozinhar":                 # a memória já foi salva; o corpo serve o prato e come
+        saida["texto"] = resultado.get("texto", "")
+        saida["receita"] = resultado.get("receita")
+
     else:
         saida["texto"] = str(resultado)
         salvar_memoria("acao", resultado)
@@ -143,8 +147,8 @@ def executar_decisao(decisao):
             if achado:
                 saida["imagem"] = achado.group(1).strip()
 
-    if tipo not in ("ir_ao_mercado", "dormir"):
-        _mercado.usar_algo()                 # de vez em quando ele come ou usa algo da despensa
+    if tipo not in ("ir_ao_mercado", "dormir", "cozinhar") and _mercado.usar_algo():
+        NECESSIDADES.beliscou()              # de vez em quando ele come ou usa algo da despensa
     NECESSIDADES.registrar(tipo, decisao.get("consulta", ""))
     saida["necessidades"] = NECESSIDADES.resumo()
 

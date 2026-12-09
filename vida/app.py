@@ -8,6 +8,9 @@ Teclas
   F2      alternar o painel entre claro e escuro  (a escolha fica salva)
   ESC     sair da conversa / abrir o menu (continuar, tema, minimizar, fechar o aplicativo)
 
+Para ver outro lugar, clique nos ícones embaixo do relógio (sala, cozinha e mercadinho): a bolinha verde
+marca onde o Steve está, e clicar nesse ícone volta a acompanhá-lo.
+
 A janela não tem barra de título nem botões: para sair, use o menu do ESC (ou Alt+F4).
 """
 import json
@@ -48,12 +51,26 @@ HORA_REAL = 1 / 3600      # o relógio da casa anda junto com o seu
 HORA_RAPIDA = 0.2         # um dia inteiro em 2 minutos
 
 MERCADO_DIR = os.path.join(DATA_DIR, "mercado")
-ESCURECER, NO_ESCURO = 0.45, 0.35     # transição entre cenários (s): escurece, fica no escuro, clareia
-TITULOS_CENA = {"mercado": "Mercadinho do bairro", "casa": "De volta para casa"}
+COZINHA_DIR = os.path.join(DATA_DIR, "cozinha")
+# transição entre cenários (s): escurece, fica no escuro, clareia. Entre a sala e a cozinha é mais rápida.
+ESCURECER, NO_ESCURO = 0.45, 0.35
+ESCURECER_PERTO, NO_ESCURO_PERTO = 0.25, 0.1
+CENAS = [("casa", "Sala"), ("cozinha", "Cozinha"), ("mercado", "Mercadinho")]     # na ordem dos ícones
+TITULOS_CENA = {"mercado": "Mercadinho do bairro", "casa": "De volta para casa", "cozinha": "Cozinha"}
+NOMES_CENA = {"mercado": "o mercadinho", "casa": "a sala", "cozinha": "a cozinha"}
 
 
-def percepcao(world, onde=lambda: "casa"):
+def nivel_despensa():
+    """Estado do armário da cozinha conforme o que tem em dados/despensa.json."""
+    n = mercado.quantidade_na_despensa()
+    return "vazia" if n <= 0 else "pouca" if n <= 4 else "cheia"
+
+
+def percepcao(mundos, onde=lambda: "casa"):
     """Descreve o mundo para o cérebro levar em conta ao decidir (e ao conversar)."""
+    world = mundos["casa"]
+    cozinha = mundos.get("cozinha")
+
     def descrever():
         if onde() == "mercado":
             return (
@@ -61,6 +78,17 @@ def percepcao(world, onde=lambda: "casa"):
                 f"    São {world.clock_text()} e lá fora é {world.sky_kind()}.\n"
                 "    Você saiu de casa e está no mercadinho do bairro, com uma sacolinha de compras. "
                 f"A {mercado.CAIXA}, uma capivara simpática de avental verde, trabalha no caixa."
+            )
+        fogao = (" O fogão está aceso." if cozinha and cozinha.objects["bancada"].state == "cozinhando" else "")
+        if onde() == "cozinha":
+            return (
+                "O QUE ESTÁ ACONTECENDO AGORA:\n"
+                f"    São {world.clock_text()} e lá fora é {world.sky_kind()}.\n"
+                "    Você está na cozinha da sua casa: piso de lajotas, azulejos com florzinhas azuis, uma bancada "
+                "com pia e fogão embaixo da janela, a geladeira, o armário da despensa, panelas penduradas na parede "
+                "e a mesa de jantar com toalha xadrez e duas cadeiras. Uma passagem leva de volta para a sala.\n"
+                f"    Na despensa: {mercado.descrever_despensa()}.{fogao}\n"
+                "    Leve em conta a hora do dia, como qualquer ser que vive em uma casa."
             )
         o = world.objects
         luz = "acesa" if o["light_switch"].state == "on" else "apagada"
@@ -72,11 +100,13 @@ def percepcao(world, onde=lambda: "casa"):
         return (
             "O QUE ESTÁ ACONTECENDO AGORA:\n"
             f"    São {world.clock_text()} e lá fora é {world.sky_kind()}.\n"
-            "    Você está no escritório da sua casa: uma mesa com computador e uma caneca de café, "
+            "    Você está na sua casa: uma mesa com computador e uma caneca de café, "
             "uma estante de livros, uma cama, uma poltrona, um cavalete de pintura, um toca-discos, "
-            "um aquário com peixinhos, uma planta, duas janelas com cortinas, um tapete e luminárias.\n"
+            "um aquário com peixinhos, uma planta, duas janelas com cortinas, um tapete e luminárias. "
+            "Uma passagem na parede da direita leva à cozinha (fogão, geladeira, despensa e a mesa de jantar).\n"
+            f"    Na despensa: {mercado.descrever_despensa()}.\n"
             f"    A luz do teto está {luz}, o computador está {pc}, o toca-discos está {musica}, "
-            f"as cortinas estão {cortinas} e a tela do cavalete está {tela}.\n"
+            f"as cortinas estão {cortinas} e a tela do cavalete está {tela}.{fogao}\n"
             "    Leve em conta a hora do dia, como qualquer ser que vive em uma casa."
         )
     return descrever
@@ -106,14 +136,27 @@ def main(demo=False, intervalo=20.0, tempo_rapido=False):
 
     A = Assets()
     relogio = pygame.time.Clock()
-    corpo = Corpo(world, steve)
-    mundos = {"casa": world, "mercado": World(MERCADO_DIR)}
-    mundos["mercado"].hour = world.hour
-    transicao = {}                     # {"t", "destino", "trocou"} enquanto troca de cenário
+    mundos = {"casa": world, "cozinha": World(COZINHA_DIR), "mercado": World(MERCADO_DIR)}
+    for m in mundos.values():
+        m.hour = world.hour
+    mundos["cozinha"].objects["despensa"].state = nivel_despensa()
+    corpo = Corpo(world, steve, mundos)
+    transicao = {}                     # {"t", "destino", "trocou", "escurecer", "escuro"} enquanto troca de cenário
+    espiar = {"cena": None}            # cenário que você está olhando sem o Steve (None = acompanha ele)
 
     def trocar_cena(nome):
-        transicao.update(t=0.0, destino=nome, trocou=False)
+        perto = {nome, corpo.cena} == {"casa", "cozinha"}      # de um cômodo para o outro
+        titulo = ("Sala" if perto and nome == "casa" else TITULOS_CENA.get(nome, ""))
+        transicao.update(t=0.0, destino=nome, trocou=False, titulo=titulo,
+                         escurecer=ESCURECER_PERTO if perto else ESCURECER,
+                         escuro=NO_ESCURO_PERTO if perto else NO_ESCURO)
+        espiar["cena"] = None          # o Steve está saindo: a câmera volta a acompanhá-lo
     corpo.trocar_cena = trocar_cena
+
+    def ver_cena(nome):
+        """Clique num ícone: mostra aquele lugar (o ícone de onde o Steve está volta a acompanhá-lo)."""
+        if not transicao:
+            espiar["cena"] = None if nome == corpo.cena else nome
 
     indice_produto = {p["id"]: i for i, p in enumerate(mercado.PRODUTOS)}
 
@@ -130,10 +173,10 @@ def main(demo=False, intervalo=20.0, tempo_rapido=False):
     ler_interior = getattr(cerebro, "interior", None)          # humor, projeto, gostos
     proxima_leitura = 0.0
     onde = lambda: corpo.cena
-    mente = Mente(cerebro, percepcao(world, onde), intervalo=intervalo)
+    mente = Mente(cerebro, percepcao(mundos, onde), intervalo=intervalo)
     mente.start()
     debug = False
-    perceber = percepcao(world, onde)
+    perceber = percepcao(mundos, onde)
 
     def sair():
         mente.encerrar.set()
@@ -235,26 +278,31 @@ def main(demo=False, intervalo=20.0, tempo_rapido=False):
                 s = ev["saida"]          # o cérebro escolheu: agora o corpo pega, paga e volta para casa
                 corpo.fazer_compras(s.get("compras") or [], s.get("total", 0.0), s.get("fala_caixa", ""),
                                     ao_terminar=mente.corpo_livre.set)
+            elif ev["fase"] == "resultado" and ev["decisao"]["tipo"] == "cozinhar":
+                # a receita saiu: ele serve, come na mesa e lava a louça
+                corpo.servir_refeicao(ev["saida"].get("receita"), ao_terminar=mente.corpo_livre.set)
 
         proxima_leitura -= dt
-        if ler_necessidades and proxima_leitura <= 0:
+        if proxima_leitura <= 0:
             proxima_leitura = 1.0
             try:
-                painel.necessidades = ler_necessidades()
-                if ler_interior:
-                    painel.interior = ler_interior()
+                mundos["cozinha"].objects["despensa"].state = nivel_despensa()   # os potes no armário
+                if ler_necessidades:
+                    painel.necessidades = ler_necessidades()
+                    if ler_interior:
+                        painel.interior = ler_interior()
             except Exception:
                 pass
 
         if transicao:                   # escurece, troca o cenário no escuro e clareia
             transicao["t"] += dt
-            if not transicao["trocou"] and transicao["t"] >= ESCURECER:
+            if not transicao["trocou"] and transicao["t"] >= transicao["escurecer"]:
                 corpo.mudar_mundo(mundos[transicao["destino"]], transicao["destino"])
                 transicao["trocou"] = True
-            if transicao["t"] >= 2 * ESCURECER + NO_ESCURO:
+            if transicao["t"] >= 2 * transicao["escurecer"] + transicao["escuro"]:
                 transicao.clear()
 
-        for m in mundos.values():       # o relógio anda igual nos dois lugares
+        for m in mundos.values():       # o relógio anda igual em todos os lugares
             m.update(dt, hour_speed=HORA_RAPIDA if tempo_rapido else HORA_REAL)
         atual = corpo.w
         # o humor aparece no corpo: para baixo ele anda devagar, animado anda mais solto
@@ -263,23 +311,37 @@ def main(demo=False, intervalo=20.0, tempo_rapido=False):
         steve.update(dt, corpo.update(dt))
         atual.events.clear()
 
-        bloom = draw_scene(canvas, atual, steve, A, debug)
-        if debug and corpo.caminho:
+        vista = espiar["cena"] if espiar["cena"] and espiar["cena"] != corpo.cena else None
+        visto = mundos[vista] if vista else atual
+        bloom = draw_scene(canvas, visto, None if vista else steve, A, debug)
+        if debug and corpo.caminho and not vista:
             pontos = [(steve.x, steve.y)] + list(corpo.caminho)
             pygame.draw.lines(canvas, (255, 230, 80), False, pontos, 1)
         present(canvas, bloom, area_casa)
-        hud.avisos(atual, dt)
-        hud.balao(area_casa, steve, zoom, *painel.balao_atual())
-        hud.desenhar(area_casa, atual, rapido=tempo_rapido)
-        if steve.sacola is not None:
+        hud.avisos(atual, dt)               # os avisos são sobre o Steve, mesmo espiando o outro lugar
+        if not vista:
+            hud.balao(area_casa, steve, zoom, *painel.balao_atual())
+        topo_relogio = hud.desenhar(area_casa, visto, rapido=tempo_rapido)
+        horario = ("aberto até as %dh" % mercado.FECHA if mercado.aberto(world.hour)
+                   else "fechado (abre às %dh)" % mercado.ABRE)
+        dicas = {}
+        for nome, titulo in CENAS:
+            if nome == corpo.cena:
+                dicas[nome] = f"{titulo}  ·  o Steve está aqui" + ("  (voltar para ele)" if vista else "")
+            else:
+                dicas[nome] = f"Ver {NOMES_CENA[nome]}"
+        dicas["mercado"] += f"  ·  {horario}"
+        rodape = f"Espiando {NOMES_CENA[vista]}  ·  o Steve está em {NOMES_CENA[corpo.cena]}" if vista else ""
+        icones = hud.seletor_cenas(area_casa, CENAS, vista or corpo.cena, corpo.cena, topo_relogio, dicas, rodape)
+        painel.alvos_extra = [] if transicao else [(r, lambda n=nome: ver_cena(n)) for r, nome in icones]
+        if steve.sacola is not None and not vista:
             itens = [mercado.POR_ID[i] for i in steve.sacola if i in mercado.POR_ID]
             hud.sacola(area_casa, [(p["nome"].split(" (")[0], mercado.preco(p["preco"]), icone_produto(p["id"]))
                                    for p in itens], mercado.preco(mercado.total(itens)), corpo.compras_pagas)
         if transicao:
-            t = transicao["t"]
-            opac = t / ESCURECER if t < ESCURECER else \
-                1.0 if t < ESCURECER + NO_ESCURO else 1.0 - (t - ESCURECER - NO_ESCURO) / ESCURECER
-            hud.transicao(area_casa, opac, TITULOS_CENA.get(transicao["destino"], ""))
+            t, esc, escuro = transicao["t"], transicao["escurecer"], transicao["escuro"]
+            opac = t / esc if t < esc else 1.0 if t < esc + escuro else 1.0 - (t - esc - escuro) / esc
+            hud.transicao(area_casa, opac, transicao["titulo"])
         painel.desenhar(tela, largura_casa, corpo.descricao)
         if menu.aberto:
             menu.desenhar(tela)

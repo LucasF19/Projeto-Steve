@@ -1,72 +1,73 @@
 {
  "valores": {
-  "energia": 90.0,
+  "energia": 100.0,
+  "fome": 100.0,
   "curiosidade": 100.0,
-  "criatividade": 55.0,
-  "reflexao": 70.50809454749027,
+  "criatividade": 100.0,
+  "reflexao": 66.48534692207973,
   "novidade": 0.0
  },
  "historico": [
   {
-   "tipo": "pesquisar",
+   "tipo": "ler",
    "consulta": "",
-   "quando": "2026-12-05T14:00"
-  },
-  {
-   "tipo": "desenhar",
-   "consulta": "",
-   "quando": "2026-12-05T14:18"
+   "quando": "2026-12-06T21:16"
   },
   {
    "tipo": "refletir",
    "consulta": "",
-   "quando": "2026-12-05T14:30"
-  },
-  {
-   "tipo": "procurar_musica",
-   "consulta": "",
-   "quando": "2026-12-05T16:24"
-  },
-  {
-   "tipo": "dormir",
-   "consulta": "",
-   "quando": "2026-12-05T16:52"
-  },
-  {
-   "tipo": "pesquisar",
-   "consulta": "",
-   "quando": "2026-12-05T20:21"
+   "quando": "2026-12-06T21:27"
   },
   {
    "tipo": "desenhar",
    "consulta": "",
-   "quando": "2026-12-05T20:43"
+   "quando": "2026-12-06T21:47"
   },
   {
-   "tipo": "pesquisar",
+   "tipo": "descansar",
    "consulta": "",
-   "quando": "2026-12-05T21:00"
+   "quando": "2026-12-07T11:30"
   },
   {
    "tipo": "ler",
    "consulta": "",
-   "quando": "2026-12-05T21:10"
+   "quando": "2026-12-07T12:16"
   },
   {
-   "tipo": "procurar_musica",
+   "tipo": "descansar",
    "consulta": "",
-   "quando": "2026-12-05T21:18"
+   "quando": "2026-12-07T12:26"
   },
   {
-   "tipo": "dormir",
+   "tipo": "ir_ao_mercado",
    "consulta": "",
-   "quando": "2026-12-06T13:48"
+   "quando": "2026-12-07T12:36"
+  },
+  {
+   "tipo": "cozinhar",
+   "consulta": "",
+   "quando": "2026-12-07T12:45"
+  },
+  {
+   "tipo": "ler",
+   "consulta": "",
+   "quando": "2026-12-07T12:58"
   },
   {
    "tipo": "desenhar",
    "consulta": "",
-   "quando": "2026-12-06T14:08"
+   "quando": "2026-12-07T13:18"
+  },
+  {
+   "tipo": "refletir",
+   "consulta": "",
+   "quando": "2026-12-07T13:30"
+  },
+  {
+   "tipo": "dormir",
+   "consulta": "",
+   "quando": "2026-12-09T11:26"
   }
  ],
- "atualizado": 1796576894.7550073
+ "atualizado": 1796826384.1020384
 }

@@ -92,11 +92,18 @@ def draw_steve(canvas, world, steve, A):
     an, idx = steve.frame(); row = cfg['animations'][an]['row']
     (cw, ch), (ax, ay) = cfg['cell'], cfg['anchor']
     sacola = getattr(steve, 'sacola', None)
-    if sacola is not None and steve.facing == 'up':          # de costas: a sacola fica atrás dele
-        draw_sacola(canvas, steve, A, x, y)
+    prato = getattr(steve, 'prato', None)
+    if steve.facing == 'up':                                 # de costas: o que ele carrega fica atrás dele
+        if sacola is not None:
+            draw_sacola(canvas, steve, A, x, y)
+        if prato:
+            draw_prato(canvas, steve, A, x, y, prato)
     canvas.blit(A.img(cfg['sheet']), (x - ax, y - ay), pygame.Rect(idx * cw, row * ch, cw, ch))
-    if sacola is not None and steve.facing != 'up':
-        draw_sacola(canvas, steve, A, x, y)
+    if steve.facing != 'up':
+        if sacola is not None:
+            draw_sacola(canvas, steve, A, x, y)
+        if prato:
+            draw_prato(canvas, steve, A, x, y, prato)
 
 
 SACOLA_POS = {'down': (4, -15), 'up': (-12, -16), 'left': (-4, -14), 'right': (-7, -14)}
@@ -111,7 +118,18 @@ def draw_sacola(canvas, steve, A, x, y):
     canvas.blit(A.img('mercado/sacola.png'), (x + dx, y + dy + balanco), pygame.Rect(k * 11, 0, 11, 12))
 
 
+PRATO_POS = {'down': (-7, -24), 'up': (-7, -27), 'left': (-14, -24), 'right': (0, -24)}
+
+
+def draw_prato(canvas, steve, A, x, y, quadro):
+    """O prato que ele leva da bancada para a mesa (e de volta para a pia), nas mãos."""
+    dx, dy = PRATO_POS.get(steve.facing, (-7, -24))
+    balanco = 1 if steve.anim.startswith('walk') and int(steve.t * 10) % 2 else 0
+    canvas.blit(A.frame('spritesheets/comida.png', quadro, (14, 16)), (x + dx, y + dy + balanco))
+
+
 def draw_scene(canvas, world, steve, A, debug=False):
+    """Desenha o cenário. steve=None: o cenário sem ele (ex.: espiar o mercado enquanto ele está em casa)."""
     order = world.scene['render_order']
     canvas.fill((0, 0, 0))
     draw_sky(canvas, world, A)
@@ -128,10 +146,11 @@ def draw_scene(canvas, world, steve, A, debug=False):
     items = []
     for o in world.objects.values():
         y = o.data['sort_y']
-        if o.data.get('overlay_when_seated') and steve.mode == 'sitting':
+        if o.data.get('overlay_when_seated') and steve and steve.mode == 'sitting':
             y = steve.y + 1                      # encosto passa a ficar NA FRENTE do Steve
         items.append((order.index(o.data['render_layer']), y, 'obj', o))
-    items.append((order.index('sorted'), steve.sort_y(), 'steve', None))
+    if steve:
+        items.append((order.index('sorted'), steve.sort_y(), 'steve', None))
     items.sort(key=lambda i: (i[0], i[1]))
     for _, _, kind, o in items:
         if kind == 'obj':
@@ -186,7 +205,8 @@ def draw_scene(canvas, world, steve, A, debug=False):
         for o in world.objects.values():
             hb = o.world_rect((o.data.get('interaction') or {}).get('hitbox'))
             if hb: pygame.draw.rect(canvas, (80, 220, 255), hb, 1)
-        pygame.draw.rect(canvas, (80, 255, 80), steve.feet_rect(), 1)
+        if steve:
+            pygame.draw.rect(canvas, (80, 255, 80), steve.feet_rect(), 1)
     return bloom
 
 

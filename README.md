@@ -24,6 +24,10 @@ python mundo.py                    # assistir o Steve vivendo na casa
 Teclas no `mundo.py`: **ESPAÇO** decide a próxima atividade agora · **ENTER** (ou a aba **Conversa**) abre a conversa: digite e aperte Enter para falar com o Steve, **Esc** volta · **T** acelera o tempo ·
 **[ ]** muda a hora · **F1** mostra colisões e o caminho · **F2** alterna o painel entre claro e escuro (fica salvo; o padrão é o claro) · roda do mouse rola o resultado · **ESC** abre o menu de pausa.
 
+Para ver outro lugar, use os **ícones embaixo do relógio**, por cima da cena: **Sala**, **Cozinha** e
+**Mercadinho**. A bolinha verde marca onde o Steve está; clicar no ícone dele volta a acompanhá-lo, e clicar
+em outro mostra aquele lugar sem ele (passe o mouse para ver o nome e, no mercadinho, o horário).
+
 A janela não tem barra de título nem botões de minimizar/maximizar/fechar: para minimizar ou sair, abra o
 menu com **ESC** (opções: Continuar, trocar o tema do painel, Minimizar, Fechar o Steve). **Alt+F4** também fecha.
 
@@ -38,17 +42,20 @@ steve/        o cérebro
   memory.py     memória em SQLite (memórias, livros, conhecimentos)
   interior.py   humor, gostos e opiniões, projeto do momento e vontade de puxar conversa
   mercado.py    catálogo do mercadinho (produtos, seções, preços) e a despensa do Steve
+  cozinha.py    receitas com o que tem na despensa e o livro de receitas (dados/receitas.json)
   musicas.py    busca músicas (API pública do iTunes, sem chave) e guarda a playlist
   personality.py, search.py (Tavily), reading.py, drawing.py, config.py (caminhos)
 casa/         o mundo (ex-steve_world): assets, data/*.json, tools/ e docs/
-  data/mercado/ o segundo cenário (gerado por tools/build_mercado.py)
+  data/mercado/ o mercadinho (gerado por tools/build_mercado.py)
+  data/cozinha/ a cozinha (gerada por tools/build_cozinha.py)
   engine/       world.py (lógica), render.py (desenho Pygame), jogar.py, test_world.py
 vida/         a ponte entre cérebro e casa
   mente.py      roda o cérebro numa thread (o Ollama é lento; a casa não pode travar)
   corpo.py      transforma a decisão em roteiro: caminho (A*), luz, computador, sentar, deitar
   painel.py     painel lateral e balão de pensamento
   app.py        loop principal
-dados/        tudo que o Steve produz: memories.db, books/ (coloque .txt aqui), drawings/, playlist.json, despensa.json
+dados/        tudo que o Steve produz: memories.db, books/ (coloque .txt aqui), drawings/, playlist.json, despensa.json,
+              receitas.json
 ```
 
 ## Onde cada atividade acontece
@@ -63,6 +70,7 @@ dados/        tudo que o Steve produz: memories.db, books/ (coloque .txt aqui), 
 | revisitar_memoria | olha pela janela esquerda |
 | descansar | apaga a luz e deita no tapete |
 | ir_ao_mercado | sai pela porta e vai ao mercadinho do bairro (veja abaixo) |
+| cozinhar | vai para a cozinha, pega os ingredientes na geladeira, acende o fogão, come na mesa e lava a louça (veja abaixo) |
 
 À noite ele acende a luz do teto antes de começar e desliga o computador quando não vai usá-lo.
 A hora e o estado da casa entram no prompt de decisão (`decidir(contexto_mundo)`).
@@ -90,6 +98,33 @@ A próxima decisão só acontece depois que ele chega em casa.
 
 Para mudar a arte ou os produtos, edite `steve/mercado.py` (catálogo) ou `casa/tools/build_mercado.py`
 e rode `python casa/tools/build_mercado.py`.
+
+## A cozinha
+
+A cozinha é um cômodo separado, como o mercadinho: fica atrás da passagem na parede da direita da sala.
+Tem piso de lajotas, azulejos, a bancada com pia e fogão embaixo da janela, a geladeira, o armário da
+despensa (os potes aparecem conforme o que tem em `dados/despensa.json`), panelas penduradas e a mesa de
+jantar com toalha xadrez e duas cadeiras: a do Steve e a de uma visita. À noite ele acende a luz ao entrar
+e apaga ao sair.
+
+1. O Steve agora sente **fome** (mais uma barra em *Como ele está*): ela cresce com as horas e um pouco a
+   cada atividade. `cozinhar` aparece na decisão quando ele está com fome e tem algo na despensa, com mais
+   vontade na hora das refeições. Com fome e a despensa vazia, a vontade de ir ao mercado cresce.
+2. Ele apaga a luz da sala, passa pela passagem, pega os ingredientes na geladeira e acende o fogão (a panela chia, sobe vapor e a chama ilumina a cozinha).
+   Enquanto o cérebro escolhe a receita (`brain.escolher_receita`: só com ingredientes da despensa, com
+   modo de preparo e um comentário sobre o gosto), ele fica mexendo a panela.
+3. Depois apaga o fogo, leva o prato até a mesa, senta e come. O prato muda com o tipo da receita
+   (prato, doce, sopa ou lanche). No fim, leva a louça para a pia e lava.
+
+Os ingredientes saem da despensa, a receita vai para `dados/receitas.json` e para a memória (tipo
+*Receita*, no filtro **Criou**). Voltando do mercado, ele leva a sacolinha até a cozinha e guarda as compras
+na geladeira. Na cozinha, sem nada para fazer, ele confere a despensa, espia a geladeira ou olha pela janela,
+e logo volta para a sala. De vez em quando, sem decidir nada, ele também vai fazer um lanchinho.
+
+Para mudar a arte, edite `casa/tools/build_cozinha.py` e rode `python casa/tools/build_cozinha.py`
+(gera os sprites, o cenário em `casa/data/cozinha/` e `casa/data/objects_cozinha.json`, que abre a passagem
+na parede da sala).
+As receitas que ele já sabe fazer sem o cérebro ficam em `steve/cozinha.py`.
 
 ## Vida interior
 

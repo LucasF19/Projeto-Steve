@@ -1,10 +1,3 @@
-"""Painel lateral: o que o Steve pensa, faz e já produziu.
-
-Abas (clicáveis, com ícone, numa grade 3x3): Agora · Pesquisa · Histórico · Livros · Músicas · Desenhos ·
-Sonhos · Memórias · Conversa.
-Na aba Conversa você escreve para o Steve (Enter envia) e ele responde.
-Links das fontes abrem no navegador; desenhos abrem no visualizador de imagens.
-"""
 import math
 import os
 import re
@@ -16,7 +9,7 @@ from casa.engine import ui
 from casa.engine.ui import caixa, quebrar, tingir
 from . import acervo
 
-LARGURA = 460          # largura base (multiplicada pelo zoom do sistema)
+LARGURA = 460
 
 ROTULOS = {
     "pesquisar": "Pesquisando",
@@ -29,6 +22,7 @@ ROTULOS = {
     "procurar_livro": "Procurando livro",
     "procurar_musica": "Procurando música",
     "ir_ao_mercado": "No mercado",
+    "cozinhar": "Cozinhando",
 }
 
 BALAO = {
@@ -42,20 +36,19 @@ BALAO = {
     "procurar_livro": "que livro ler?",
     "procurar_musica": "que música ouvir?",
     "ir_ao_mercado": "o que levar?",
+    "cozinhar": "o que cozinhar?",
 }
 
 ABAS = [("agora", "Agora"), ("pesquisa", "Pesquisa"), ("historico", "Histórico"),
         ("livros", "Livros"), ("musicas", "Músicas"), ("desenhos", "Desenhos"),
         ("sonhos", "Sonhos"), ("memorias", "Memórias"), ("conversa", "Conversa")]
-COLUNAS_ABAS = 3       # grade 3x3: cada aba com espaço para ícone + nome
+COLUNAS_ABAS = 3
 
 CORES_DISCO_BASE = [(120, 214, 140), (255, 160, 120), (168, 146, 255), (99, 179, 255), (255, 196, 99),
                     (255, 140, 180), (110, 220, 190)]
 
 
 def aplicar_tema(nome=None):
-    """Lê as cores do tema atual de casa/engine/ui.py (ou troca para 'nome') e
-    recalcula as cores derivadas do painel. Chamado ao importar e ao alternar o tema."""
     global BORDA, BORDA_FORTE, CARTAO, CARTAO_2, HOVER, HOVER_2, CORES_ATIVIDADE, DESTAQUE, ERRO, OK
     global FUNDO_A, FUNDO_B, SUAVE, TEXTO, TEXTO_2, APAGADO, SOBRE_COR, LINK, COR_LUCAS
     global CORES_MEMORIA, CORES_NECESSIDADE, COR_ABA, COR_MUSICA, CORES_DISCO, COR_SONHO_TEXTO, COR_INTENCAO
@@ -75,9 +68,9 @@ def aplicar_tema(nome=None):
                      "reflexao": CORES_ATIVIDADE["refletir"], "descanso": CORES_ATIVIDADE["descansar"],
                      "criacao": CORES_ATIVIDADE["desenhar"], "musica": CORES_ATIVIDADE["procurar_musica"],
                      "livro": CORES_ATIVIDADE["procurar_livro"], "diario": extra["diario"], "gosto": extra["gosto"],
-                     "mercado": CORES_ATIVIDADE["ir_ao_mercado"],
+                     "mercado": CORES_ATIVIDADE["ir_ao_mercado"], "receita": CORES_ATIVIDADE["cozinhar"],
                      "opiniao": extra["opiniao"], "projeto": extra["intencao"], "conquista": OK, "usuario": LINK}
-    CORES_NECESSIDADE = {"curiosidade": CORES_ATIVIDADE["pesquisar"], "criatividade": CORES_ATIVIDADE["desenhar"],
+    CORES_NECESSIDADE = {"fome": CORES_ATIVIDADE["cozinhar"], "curiosidade": CORES_ATIVIDADE["pesquisar"], "criatividade": CORES_ATIVIDADE["desenhar"],
                          "reflexao": CORES_ATIVIDADE["refletir"], "novidade": DESTAQUE}
     # cor de cada aba quando selecionada
     COR_ABA = {"agora": DESTAQUE, "pesquisa": CORES_ATIVIDADE["pesquisar"],
@@ -183,7 +176,6 @@ def icone(nome, sup, centro, tam, cor):
                                            (cx + r * .85, cy - r * .3), (cx + r * .85, cy + r * .6), (cx - r * .85, cy + r * .6)], lw)
 
 
-# limites do rosto: o humor perde força a cada atividade, então um "frustrado" recente já vale ~-6
 HUMOR_BEM, HUMOR_MAL = 8, -4
 
 
@@ -274,6 +266,7 @@ class Painel:
         self.desenho_aberto = None      # caminho do desenho
         self.memorias_abertas = set()   # memórias expandidas (texto completo)
         self.alvos = []                 # [(rect, ação)] clicáveis neste quadro
+        self.alvos_extra = []           # clicáveis de fora do painel (ex.: botão de espiar na cena)
         self._mouse = (-1, -1)
         self._cursor_mao = False
         self._area = pygame.Rect(0, 0, 0, 0)
@@ -339,7 +332,7 @@ class Painel:
             self.imagem_caminho = s.get("imagem")
             self.imagem = self._carregar_imagem(self.imagem_caminho)
             self.status = {"dormir": "Dormindo profundamente", "descansar": "Relaxando na poltrona",
-                           "ir_ao_mercado": "Fazendo as compras"}.get(
+                           "ir_ao_mercado": "Fazendo as compras", "cozinhar": "Comendo na mesa"}.get(
                 s["tipo"], "Aproveitando o momento")
             self.cor_status, self.ocupado = (CORES_ATIVIDADE["dormir"] if s["tipo"] == "dormir" else OK), False
             rot = self.atividade + (f": {self.consulta}" if self.consulta else "")
@@ -494,7 +487,7 @@ class Painel:
         x = x0 + pad
         self._t = pygame.time.get_ticks() / 1000
         self._mouse = pygame.mouse.get_pos()
-        self.alvos = []
+        self.alvos = list(self.alvos_extra)
 
         ui.gradiente_vertical(tela, (x0, 0, W, self.altura), FUNDO_A, FUNDO_B)
         pygame.draw.line(tela, BORDA, (x0, 0), (x0, self.altura))

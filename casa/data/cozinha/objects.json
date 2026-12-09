@@ -1,0 +1,802 @@
+{
+ "objects": [
+  {
+   "id": "bancada",
+   "name": "Bancada da cozinha",
+   "type": "interactive",
+   "render_layer": "sorted",
+   "editor_layer": "Interativos",
+   "sprite": {
+    "file": "spritesheets/bancada.png",
+    "frame_size": [
+     50,
+     40
+    ],
+    "frames": 6
+   },
+   "position": {
+    "x": 99,
+    "y": 32
+   },
+   "sort_y": 72,
+   "collision": {
+    "x": 0,
+    "y": 16,
+    "w": 50,
+    "h": 24
+   },
+   "states": {
+    "livre": {
+     "frame": 0
+    },
+    "cozinhando": {
+     "animation": "bancada_cozinhando"
+    }
+   },
+   "default_state": "livre",
+   "interaction": {
+    "hitbox": {
+     "x": -8,
+     "y": 34,
+     "w": 66,
+     "h": 28
+    },
+    "facing": "up",
+    "stand_point": {
+     "x": 124,
+     "y": 84
+    },
+    "actions": [
+     {
+      "name": "cozinhar",
+      "label": "Cozinhar",
+      "from": "livre",
+      "to": "cozinhando",
+      "steve_anim": "interact",
+      "message": "Steve acende o fogão."
+     },
+     {
+      "name": "servir",
+      "label": "Servir",
+      "from": "cozinhando",
+      "to": "livre",
+      "steve_anim": "interact",
+      "message": "Prontinho! Steve serve o prato.",
+      "fx": {
+       "anim": "fx_heart",
+       "x": 9,
+       "y": -4
+      }
+     },
+     {
+      "name": "lavar",
+      "label": "Lavar a louça",
+      "from": "livre",
+      "animation": "bancada_lavar",
+      "to": "livre",
+      "steve_anim": "interact",
+      "message": "Steve lava a louça.",
+      "fx": {
+       "anim": "fx_drops",
+       "x": 2,
+       "y": 2
+      }
+     },
+     {
+      "name": "lanche",
+      "label": "Preparar um lanche",
+      "from": "livre",
+      "steve_anim": "interact",
+      "message": "Steve prepara um lanchinho."
+     },
+     {
+      "name": "look_outside",
+      "label": "Olhar pela janela",
+      "steve_anim": "look"
+     }
+    ]
+   }
+  },
+  {
+   "id": "geladeira",
+   "name": "Geladeira",
+   "type": "interactive",
+   "render_layer": "sorted",
+   "editor_layer": "Interativos",
+   "sprite": {
+    "file": "furniture/geladeira.png",
+    "frame_size": [
+     26,
+     48
+    ],
+    "frames": 2
+   },
+   "position": {
+    "x": 156,
+    "y": 18
+   },
+   "sort_y": 66,
+   "collision": {
+    "x": 0,
+    "y": 34,
+    "w": 26,
+    "h": 14
+   },
+   "states": {
+    "fechada": {
+     "frame": 0
+    },
+    "aberta": {
+     "frame": 1
+    }
+   },
+   "default_state": "fechada",
+   "interaction": {
+    "hitbox": {
+     "x": -6,
+     "y": 40,
+     "w": 38,
+     "h": 30
+    },
+    "facing": "up",
+    "stand_point": {
+     "x": 169,
+     "y": 78
+    },
+    "actions": [
+     {
+      "name": "abrir",
+      "label": "Abrir a geladeira",
+      "from": "fechada",
+      "to": "aberta",
+      "steve_anim": "interact"
+     },
+     {
+      "name": "fechar",
+      "label": "Fechar a geladeira",
+      "from": "aberta",
+      "to": "fechada",
+      "steve_anim": "interact"
+     }
+    ]
+   }
+  },
+  {
+   "id": "despensa",
+   "name": "Despensa",
+   "type": "interactive",
+   "render_layer": "sorted",
+   "editor_layer": "Interativos",
+   "sprite": {
+    "file": "furniture/despensa.png",
+    "frame_size": [
+     34,
+     44
+    ],
+    "frames": 3
+   },
+   "position": {
+    "x": 58,
+    "y": 22
+   },
+   "sort_y": 66,
+   "collision": {
+    "x": 0,
+    "y": 30,
+    "w": 34,
+    "h": 14
+   },
+   "states": {
+    "vazia": {
+     "frame": 0
+    },
+    "pouca": {
+     "frame": 1
+    },
+    "cheia": {
+     "frame": 2
+    }
+   },
+   "default_state": "vazia",
+   "interaction": {
+    "hitbox": {
+     "x": -4,
+     "y": 38,
+     "w": 42,
+     "h": 30
+    },
+    "facing": "up",
+    "stand_point": {
+     "x": 75,
+     "y": 78
+    },
+    "actions": [
+     {
+      "name": "olhar",
+      "label": "Conferir a despensa",
+      "steve_anim": "look"
+     },
+     {
+      "name": "guardar",
+      "label": "Guardar as compras",
+      "steve_anim": "interact",
+      "hidden": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "panelas",
+   "name": "Panelas penduradas",
+   "type": "decor",
+   "render_layer": "wall_mounted",
+   "editor_layer": "Moveis",
+   "sprite": {
+    "file": "furniture/panelas.png",
+    "frame_size": [
+     34,
+     22
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 20,
+    "y": 5
+   },
+   "sort_y": 0,
+   "collision": null,
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default"
+  },
+  {
+   "id": "interruptor_cozinha",
+   "name": "Interruptor da cozinha",
+   "type": "interactive",
+   "render_layer": "wall_mounted",
+   "editor_layer": "Interativos",
+   "sprite": {
+    "file": "spritesheets/light_switch.png",
+    "frame_size": [
+     8,
+     10
+    ],
+    "frames": 2
+   },
+   "position": {
+    "x": 38,
+    "y": 30
+   },
+   "sort_y": 0,
+   "collision": null,
+   "states": {
+    "off": {
+     "frame": 0
+    },
+    "on": {
+     "frame": 1
+    }
+   },
+   "default_state": "off",
+   "interaction": {
+    "hitbox": {
+     "x": -10,
+     "y": 22,
+     "w": 28,
+     "h": 30
+    },
+    "facing": "up",
+    "stand_point": {
+     "x": 42,
+     "y": 72
+    },
+    "actions": [
+     {
+      "name": "turn_on",
+      "label": "Acender a luz",
+      "from": "off",
+      "to": "on",
+      "steve_anim": "interact",
+      "affects": [
+       {
+        "object": "luz_cozinha",
+        "action": "turn_on"
+       }
+      ]
+     },
+     {
+      "name": "turn_off",
+      "label": "Apagar a luz",
+      "from": "on",
+      "to": "off",
+      "steve_anim": "interact",
+      "affects": [
+       {
+        "object": "luz_cozinha",
+        "action": "turn_off"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "luz_cozinha",
+   "name": "Luminária da cozinha",
+   "type": "device",
+   "render_layer": "wall_mounted",
+   "editor_layer": "Moveis",
+   "sprite": {
+    "file": "spritesheets/ceiling_light.png",
+    "frame_size": [
+     16,
+     26
+    ],
+    "frames": 2
+   },
+   "position": {
+    "x": 196,
+    "y": 0
+   },
+   "sort_y": 0,
+   "collision": null,
+   "states": {
+    "off": {
+     "frame": 0
+    },
+    "on": {
+     "frame": 1
+    }
+   },
+   "default_state": "off",
+   "interaction": {
+    "hitbox": null,
+    "facing": "up",
+    "stand_point": null,
+    "actions": [
+     {
+      "name": "turn_on",
+      "from": "off",
+      "to": "on",
+      "hidden": true
+     },
+     {
+      "name": "turn_off",
+      "from": "on",
+      "to": "off",
+      "hidden": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "lixeira",
+   "name": "Lixeira",
+   "type": "decor",
+   "render_layer": "sorted",
+   "editor_layer": "Moveis",
+   "sprite": {
+    "file": "furniture/lixeira.png",
+    "frame_size": [
+     14,
+     16
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 190,
+    "y": 50
+   },
+   "sort_y": 66,
+   "collision": {
+    "x": 1,
+    "y": 10,
+    "w": 12,
+    "h": 6
+   },
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default"
+  },
+  {
+   "id": "planta_cozinha",
+   "name": "Planta",
+   "type": "decor",
+   "render_layer": "sorted",
+   "editor_layer": "Moveis",
+   "sprite": {
+    "file": "animations/plant_sway.png",
+    "frame_size": [
+     16,
+     24
+    ],
+    "frames": 4
+   },
+   "position": {
+    "x": 220,
+    "y": 44
+   },
+   "sort_y": 68,
+   "collision": {
+    "x": 3,
+    "y": 17,
+    "w": 10,
+    "h": 7
+   },
+   "states": {
+    "default": {
+     "animation": "plant_sway"
+    }
+   },
+   "default_state": "default"
+  },
+  {
+   "id": "planta_canto",
+   "name": "Planta",
+   "type": "decor",
+   "render_layer": "sorted",
+   "editor_layer": "Moveis",
+   "sprite": {
+    "file": "animations/plant_sway.png",
+    "frame_size": [
+     16,
+     24
+    ],
+    "frames": 4
+   },
+   "position": {
+    "x": 220,
+    "y": 180
+   },
+   "sort_y": 204,
+   "collision": {
+    "x": 3,
+    "y": 17,
+    "w": 10,
+    "h": 7
+   },
+   "states": {
+    "default": {
+     "animation": "plant_sway"
+    }
+   },
+   "default_state": "default"
+  },
+  {
+   "id": "tapete_cozinha",
+   "name": "Tapete",
+   "type": "decor",
+   "render_layer": "floor_decor",
+   "editor_layer": "Moveis",
+   "sprite": {
+    "file": "furniture/tapete_cozinha.png",
+    "frame_size": [
+     84,
+     60
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 86,
+    "y": 112
+   },
+   "sort_y": 0,
+   "collision": null,
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default"
+  },
+  {
+   "id": "passagem_sala",
+   "name": "Passagem para a sala",
+   "type": "decor",
+   "render_layer": "wall_mounted",
+   "editor_layer": "Moveis",
+   "sprite": {
+    "file": "furniture/passagem_sala.png",
+    "frame_size": [
+     16,
+     32
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 0,
+    "y": 74
+   },
+   "sort_y": 0,
+   "collision": null,
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default"
+  },
+  {
+   "id": "mesa",
+   "name": "Mesa de jantar",
+   "type": "furniture",
+   "render_layer": "sorted",
+   "editor_layer": "Moveis",
+   "sprite": {
+    "file": "furniture/mesa.png",
+    "frame_size": [
+     40,
+     26
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 108,
+    "y": 132
+   },
+   "sort_y": 157,
+   "collision": {
+    "x": 1,
+    "y": 6,
+    "w": 38,
+    "h": 19
+   },
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default"
+  },
+  {
+   "id": "mesa_prato",
+   "name": "Prato",
+   "type": "decor",
+   "render_layer": "sorted",
+   "editor_layer": "Moveis",
+   "sprite": {
+    "file": "spritesheets/comida.png",
+    "frame_size": [
+     14,
+     16
+    ],
+    "frames": 10
+   },
+   "position": {
+    "x": 113,
+    "y": 126
+   },
+   "sort_y": 159,
+   "collision": null,
+   "states": {
+    "nada": {
+     "frame": 0
+    },
+    "comido": {
+     "frame": 9
+    },
+    "prato": {
+     "animation": "comida_prato"
+    },
+    "doce": {
+     "animation": "comida_doce"
+    },
+    "sopa": {
+     "animation": "comida_sopa"
+    },
+    "lanche": {
+     "animation": "comida_lanche"
+    }
+   },
+   "default_state": "nada",
+   "interaction": {
+    "hitbox": null,
+    "facing": "up",
+    "stand_point": null,
+    "actions": [
+     {
+      "name": "servir_prato",
+      "hidden": true,
+      "to": "prato"
+     },
+     {
+      "name": "servir_doce",
+      "hidden": true,
+      "to": "doce"
+     },
+     {
+      "name": "servir_sopa",
+      "hidden": true,
+      "to": "sopa"
+     },
+     {
+      "name": "servir_lanche",
+      "hidden": true,
+      "to": "lanche"
+     },
+     {
+      "name": "comer",
+      "hidden": true,
+      "from": [
+       "prato",
+       "doce",
+       "sopa",
+       "lanche"
+      ],
+      "to": "comido",
+      "message": "Hmm, que delícia!",
+      "fx": {
+       "anim": "fx_heart",
+       "x": -1,
+       "y": -12
+      }
+     },
+     {
+      "name": "recolher",
+      "hidden": true,
+      "to": "nada"
+     }
+    ]
+   }
+  },
+  {
+   "id": "cadeira_steve",
+   "name": "Cadeira do Steve",
+   "type": "interactive",
+   "render_layer": "sorted",
+   "editor_layer": "Interativos",
+   "sprite": {
+    "file": "furniture/cadeira.png",
+    "frame_size": [
+     16,
+     24
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 112,
+    "y": 110
+   },
+   "sort_y": 125,
+   "collision": {
+    "x": 2,
+    "y": 14,
+    "w": 12,
+    "h": 8
+   },
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default",
+   "interaction": {
+    "hitbox": {
+     "x": -22,
+     "y": 8,
+     "w": 30,
+     "h": 28
+    },
+    "facing": "right",
+    "stand_point": {
+     "x": 100,
+     "y": 128
+    },
+    "actions": [
+     {
+      "name": "sentar",
+      "label": "Sentar à mesa",
+      "message": "Steve se senta à mesa.",
+      "seat": {
+       "x": 120,
+       "y": 137,
+       "facing": "down",
+       "anim": "sit_down",
+       "use_anim": "sit_down",
+       "exit": {
+        "x": 100,
+        "y": 128
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "cadeira_visita",
+   "name": "Cadeira da visita",
+   "type": "furniture",
+   "render_layer": "sorted",
+   "editor_layer": "Moveis",
+   "sprite": {
+    "file": "furniture/cadeira.png",
+    "frame_size": [
+     16,
+     24
+    ],
+    "frames": 1
+   },
+   "position": {
+    "x": 132,
+    "y": 110
+   },
+   "sort_y": 125,
+   "collision": {
+    "x": 2,
+    "y": 14,
+    "w": 12,
+    "h": 8
+   },
+   "states": {
+    "default": {
+     "frame": 0
+    }
+   },
+   "default_state": "default"
+  }
+ ],
+ "shadows": [
+  {
+   "id": "shadow_bancada",
+   "of": "bancada",
+   "sprite": "lighting/shadows/shadow_bancada.png",
+   "frame_size": [
+    50,
+    15
+   ],
+   "position": {
+    "x": 99,
+    "y": 62
+   },
+   "alpha_scales_with_daylight": true
+  },
+  {
+   "id": "shadow_mesa",
+   "of": "mesa",
+   "sprite": "lighting/shadows/shadow_mesa.png",
+   "frame_size": [
+    40,
+    15
+   ],
+   "position": {
+    "x": 108,
+    "y": 146
+   },
+   "alpha_scales_with_daylight": true
+  },
+  {
+   "id": "shadow_geladeira",
+   "of": "geladeira",
+   "sprite": "lighting/shadows/shadow_geladeira.png",
+   "frame_size": [
+    26,
+    10
+   ],
+   "position": {
+    "x": 156,
+    "y": 60
+   },
+   "alpha_scales_with_daylight": true
+  },
+  {
+   "id": "shadow_despensa",
+   "of": "despensa",
+   "sprite": "lighting/shadows/shadow_despensa.png",
+   "frame_size": [
+    34,
+    10
+   ],
+   "position": {
+    "x": 58,
+    "y": 60
+   },
+   "alpha_scales_with_daylight": true
+  }
+ ]
+}
