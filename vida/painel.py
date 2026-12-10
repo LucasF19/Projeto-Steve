@@ -48,6 +48,9 @@ CORES_DISCO_BASE = [(120, 214, 140), (255, 160, 120), (168, 146, 255), (99, 179,
                     (255, 140, 180), (110, 220, 190)]
 
 
+# atividades em que o cartão continua descrevendo algo em andamento depois do resultado
+AINDA_FAZENDO = {"dormir", "descansar", "ir_ao_mercado", "cozinhar"}
+
 def aplicar_tema(nome=None):
     global BORDA, BORDA_FORTE, CARTAO, CARTAO_2, HOVER, HOVER_2, CORES_ATIVIDADE, DESTAQUE, ERRO, OK
     global FUNDO_A, FUNDO_B, SUAVE, TEXTO, TEXTO_2, APAGADO, SOBRE_COR, LINK, COR_LUCAS
@@ -211,6 +214,17 @@ def cortar(txt, fonte, larg):
     while linha and fonte.size(linha + "…")[0] > larg:
         linha = linha[:-1]
     return linha.rstrip(" ,.;—") + "…"
+
+
+def quebrar_max(txt, fonte, larg, max_linhas):
+    """Quebra em até max_linhas; se sobrar texto, a última linha termina em reticências."""
+    linhas = quebrar(txt, fonte, larg)
+    if len(linhas) <= max_linhas:
+        return linhas
+    ultima = linhas[max_linhas - 1]
+    while ultima and fonte.size(ultima + "…")[0] > larg:
+        ultima = ultima[:-1]
+    return linhas[:max_linhas - 1] + [ultima.rstrip(" ,.;:—") + "…"]
 
 
 # cor de cada filtro da aba Memórias
@@ -529,10 +543,11 @@ class Painel:
                 pass
 
     def _esmaecer(self, tela, y, em_cima):
-        h = int(18 * self.u)
+        h = int((18 if em_cima else 34) * self.u)     # embaixo mais longo: o corte some antes do rodapé
         s = pygame.Surface((self._area.w - 2, h), pygame.SRCALPHA)
         for i in range(h):
-            a = int(200 * (1 - i / h)) if em_cima else int(200 * (i / h))
+            t = (1 - i / h) if em_cima else (i / h)
+            a = int(255 * t ** 1.5) if not em_cima else int(200 * t)
             pygame.draw.line(s, (*FUNDO_B, a), (0, i), (s.get_width(), i))
         tela.blit(s, (self._area.x + 1, y if em_cima else y - h))
 
@@ -571,9 +586,13 @@ class Painel:
 
     def _status(self, tela, x, y, larg, corpo_txt):
         u, f = self.u, self.f
+        if not self.ocupado and corpo_txt and self.tipo not in AINDA_FAZENDO:
+            from .corpo import FAZENDO
+            if corpo_txt == FAZENDO.get(self.tipo):       # a atividade já acabou: não repetir o que ele "está" fazendo
+                corpo_txt = ""
         f_st = f(15, "semi")
-        linhas = quebrar(self.status, f_st, larg - int(48 * u))[:2]
-        corpo_l = quebrar(corpo_txt, f(13), larg - int(48 * u))[:1] if corpo_txt else []
+        linhas = quebrar_max(self.status, f_st, larg - int(48 * u), 2)
+        corpo_l = quebrar_max(corpo_txt, f(13), larg - int(48 * u), 1) if corpo_txt else []
         # a linha do corpo tem espaço sempre reservado: quando ela some/aparece o cartão não muda
         # de altura e o conteúdo abaixo não pula
         alt = int(16 * u) + f_st.get_linesize() * len(linhas) + (f(13).get_linesize() + int(2 * u)) + int(16 * u)
@@ -863,14 +882,14 @@ class Painel:
             ui.texto(tela, f(12), "Quando Steve procurar livros na internet, eles aparecem aqui.", APAGADO,
                      (x, y + int(24 * u)))
             return y + int(54 * u)
-        self._titulo(tela, f"{len(lista)} LIVROS NA ESTANTE  ·  CLIQUE PARA ABRIR", (x + int(4 * u), y))
+        self._titulo(tela, f"{len(lista)} {'LIVRO' if len(lista) == 1 else 'LIVROS'} NA ESTANTE  ·  CLIQUE PARA ABRIR", (x + int(4 * u), y))
         y += int(24 * u)
         cor_livro = CORES_ATIVIDADE["ler"]
         f_t, f_r = f(14, "semi"), f(12, italico=True)
         for l in lista:
-            tit = quebrar(l["titulo"], f_t, larg - int(40 * u))[:2]
+            tit = quebrar_max(l["titulo"], f_t, larg - int(40 * u), 2)
             extra = l["resumo"] or l["motivo"]
-            ext = quebrar(limpar(extra), f_r, larg - int(32 * u))[:3] if extra else []
+            ext = quebrar_max(limpar(extra), f_r, larg - int(32 * u), 3) if extra else []
             alt = (int(14 * u) + f_t.get_linesize() * len(tit) + int(22 * u) + int(26 * u)
                    + (f_r.get_linesize() * len(ext) + int(6 * u) if ext else 0) + int(6 * u))
             r = pygame.Rect(x, y, larg, alt)
@@ -892,7 +911,7 @@ class Painel:
                 pygame.draw.rect(tela, CARTAO_2, barra, border_radius=barra.h)
                 cheio = barra.copy(); cheio.w = max(barra.h, int(barra.w * l["progresso"]))
                 pygame.draw.rect(tela, cor, cheio, border_radius=barra.h)
-                ui.texto(tela, f(11, "semi"), f"{l['progresso'] * 100:.0f}%  ·  {estado}", cor,
+                ui.texto(tela, f(11, "semi"), f"{l['etapas'][0]}/{l['etapas'][1]} etapas  ·  {estado}", cor,
                          (r.right - int(16 * u), barra.centery), "midright")
                 yy += int(22 * u)
                 for ln in ext:
@@ -907,7 +926,7 @@ class Painel:
             ui.texto(tela, f(14), "Steve ainda não sonhou.", SUAVE, (x, y))
             ui.texto(tela, f(12), "Quando ele dormir na cama, os sonhos aparecem aqui.", APAGADO, (x, y + int(24 * u)))
             return y + int(54 * u)
-        self._titulo(tela, f"{len(lista)} SONHOS", (x + int(4 * u), y)); y += int(24 * u)
+        self._titulo(tela, f"{len(lista)} {'SONHO' if len(lista) == 1 else 'SONHOS'}", (x + int(4 * u), y)); y += int(24 * u)
         for i, sonho in enumerate(lista):
             y = self._cartao_sonho(tela, x, y, larg, sonho, "SONHO" if i else "ÚLTIMO SONHO")
         return y
@@ -1020,10 +1039,10 @@ class Painel:
         if not lista:
             ui.texto(tela, f(14), "Nenhuma pesquisa ainda.", SUAVE, (x, y))
             return y + int(30 * u)
-        self._titulo(tela, f"{len(lista)} PERGUNTAS  ·  CLIQUE PARA VER", (x + int(4 * u), y)); y += int(24 * u)
+        self._titulo(tela, f"{len(lista)} {'PERGUNTA' if len(lista) == 1 else 'PERGUNTAS'}  ·  CLIQUE PARA VER", (x + int(4 * u), y)); y += int(24 * u)
         f_t = f(14, "semi")
         for i, p in enumerate(lista):
-            linhas = quebrar(p.get("consulta") or "Pesquisa", f_t, larg - int(60 * u))[:2]
+            linhas = quebrar_max(p.get("consulta") or "Pesquisa", f_t, larg - int(60 * u), 2)
             alt = int(16 * u) + f_t.get_linesize() * len(linhas) + int(28 * u)
             r = pygame.Rect(x, y, larg, alt)
             if r.bottom > self._area.top and r.top < self._area.bottom:
@@ -1076,7 +1095,7 @@ class Painel:
         if not lista:
             ui.texto(tela, f(14), "Steve ainda não desenhou nada.", SUAVE, (x, y))
             return y + int(30 * u)
-        self._titulo(tela, f"{len(lista)} DESENHOS  ·  CLIQUE PARA VER TUDO", (x + int(4 * u), y)); y += int(24 * u)
+        self._titulo(tela, f"{len(lista)} {'DESENHO' if len(lista) == 1 else 'DESENHOS'}  ·  CLIQUE PARA VER TUDO", (x + int(4 * u), y)); y += int(24 * u)
         # grade de 2 colunas: miniatura quadrada, título logo abaixo (até 2 linhas) e a data
         gap, pad = int(10 * u), int(6 * u)
         f_tit, f_data = f(13, "semi"), f(11)
@@ -1269,10 +1288,10 @@ class Painel:
         tx_off = int(16 * u) + disco + int(12 * u)
         for i, m in enumerate(lista):
             w_txt = larg - tx_off - int(14 * u)
-            tit = quebrar(m.get("titulo") or "Sem título", f_t, w_txt)[:2]
+            tit = quebrar_max(m.get("titulo") or "Sem título", f_t, w_txt, 2)
             sub = " · ".join(v for v in (m.get("artista"), m.get("album")) if v)
             sub = quebrar(sub, f(12), w_txt)[0] if sub else ""
-            motivo = quebrar(limpar(m.get("motivo", "")), f_m, larg - int(32 * u))[:3] if m.get("motivo") else []
+            motivo = quebrar_max(limpar(m.get("motivo", "")), f_m, larg - int(32 * u), 3) if m.get("motivo") else []
             alt = (int(12 * u) + f_t.get_linesize() * len(tit) + (f(12).get_linesize() if sub else 0)
                    + int(10 * u) + (f_m.get_linesize() * len(motivo) + int(8 * u) if motivo else 0)
                    + int(30 * u) + int(10 * u))

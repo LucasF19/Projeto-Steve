@@ -23,7 +23,8 @@ except ImportError:
     buscar_conhecimentos = None
     salvar_conhecimento = None
 
-MODELO = "qwen3:8b"
+MODELO = "gemma3:4b"
+MODELOS_COM_PENSAMENTO = ("qwen3", "deepseek-r1")
 OLLAMA_URL = "http://localhost:11434/api/chat"
 
 ACOES_VALIDAS = {
@@ -149,7 +150,6 @@ def consultar_ia(
             {"role": "system", "content": mensagem_sistema()},
             {"role": "user", "content": prompt},
         ],
-        "think": False,
         "stream": True,
         "keep_alive": MANTER_CARREGADO,
         "options": {
@@ -158,6 +158,9 @@ def consultar_ia(
             "num_ctx": JANELA_CONTEXTO,
         }
     }
+
+    if MODELO.startswith(MODELOS_COM_PENSAMENTO):
+        dados["think"] = False
 
     if formato_json:
         dados["format"] = "json"
@@ -182,6 +185,22 @@ def consultar_ia(
                 break
 
     return "".join(partes)
+
+
+_PREFIXO_FALA = re.compile(
+    r"^\s*(?:\*\*)?\s*(?:você\s*\(\s*steve\s*\)|steve)\s*(?:\*\*)?\s*:\s*(?:\*\*)?\s*", re.I)
+
+
+def limpar_fala(texto):
+    """Tira o "Steve:" que o modelo às vezes põe antes da própria fala (imitando o histórico
+    da conversa), e as aspas em volta."""
+    texto = texto.strip().strip('"“”')
+    while True:
+        sem = _PREFIXO_FALA.sub("", texto, count=1)
+        if sem == texto:
+            break
+        texto = sem
+    return texto.strip().strip('"“”').strip()
 
 
 def extrair_json(resposta):
@@ -412,13 +431,14 @@ def pensar(mensagem, contexto="", conversa_recente=""):
     fazer perguntas ou comentar algo que despertou sua curiosidade.
 
     Seja natural e responda em até 4 frases.
+    Escreva só a sua fala, sem colocar seu nome ou "Steve:" antes.
     """
 
-    pensamento = consultar_ia(
+    pensamento = limpar_fala(consultar_ia(
         prompt,
         num_predict=500,
         temperatura=0.8
-    )
+    ))
 
     salvar_memoria("usuario", mensagem)
     salvar_memoria("steve", pensamento)
@@ -1013,9 +1033,9 @@ def puxar_assunto(motivo, ocorrido=""):
     uma descoberta, faça uma pergunta ou comente o que está sentindo.
     Não faça um resumo longo. Não invente acontecimentos.
 
-    Responda em 1 a 3 frases, só a fala, sem aspas.
+    Responda em 1 a 3 frases, só a fala, sem aspas e sem colocar seu nome antes.
     """
-    fala = consultar_ia(prompt, num_predict=220, temperatura=0.85).strip().strip('"“”')
+    fala = limpar_fala(consultar_ia(prompt, num_predict=220, temperatura=0.85))
     if fala:
         salvar_memoria("steve", f"(Puxei conversa com o Lucas) {fala}")
     return fala
@@ -1309,15 +1329,16 @@ def interpretar_memoria(consulta):
 
     return resposta
 
-def interpretar_leitura(titulo, trecho, resumo_anterior):
+def interpretar_leitura(titulo, trecho, resumo_anterior, etapa=None, total_etapas=None):
+    parte = f" (parte {etapa} de {total_etapas})" if etapa else ""
     prompt = f"""
 
-    Você está lendo o livro "{titulo}".
+    Você está lendo o livro "{titulo}"{parte}.
 
     O que você já leu até aqui:
     {resumo_anterior or 'Você está começando o livro agora.'}
 
-    Trecho que você acabou de ler:
+    Trechos que você acabou de ler nesta parte (o [...] marca passagens puladas):
     \"\"\"
     {trecho}
     \"\"\"
@@ -1360,7 +1381,8 @@ def interpretar_leitura(titulo, trecho, resumo_anterior):
 
     salvar_memoria(
         "leitura",
-        f"Li um trecho de '{titulo}'. {reacao}"
+        f"Li a parte {etapa}/{total_etapas} de '{titulo}'. {reacao}" if etapa
+        else f"Li um trecho de '{titulo}'. {reacao}"
     )
 
     return reacao, novo_resumo

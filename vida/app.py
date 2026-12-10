@@ -319,8 +319,6 @@ def main(demo=False, intervalo=20.0, tempo_rapido=False):
             pygame.draw.lines(canvas, (255, 230, 80), False, pontos, 1)
         present(canvas, bloom, area_casa)
         hud.avisos(atual, dt)               # os avisos são sobre o Steve, mesmo espiando o outro lugar
-        if not vista:
-            hud.balao(area_casa, steve, zoom, *painel.balao_atual())
         topo_relogio = hud.desenhar(area_casa, visto, rapido=tempo_rapido)
         horario = ("aberto até as %dh" % mercado.FECHA if mercado.aberto(world.hour)
                    else "fechado (abre às %dh)" % mercado.ABRE)
@@ -334,6 +332,8 @@ def main(demo=False, intervalo=20.0, tempo_rapido=False):
         rodape = f"Espiando {NOMES_CENA[vista]}  ·  o Steve está em {NOMES_CENA[corpo.cena]}" if vista else ""
         icones = hud.seletor_cenas(area_casa, CENAS, vista or corpo.cena, corpo.cena, topo_relogio, dicas, rodape)
         painel.alvos_extra = [] if transicao else [(r, lambda n=nome: ver_cena(n)) for r, nome in icones]
+        if not vista:                       # depois do relógio e dos ícones, para desviar deles
+            hud.balao(area_casa, steve, zoom, *painel.balao_atual())
         if steve.sacola is not None and not vista:
             itens = [mercado.POR_ID[i] for i in steve.sacola if i in mercado.POR_ID]
             hud.sacola(area_casa, [(p["nome"].split(" (")[0], mercado.preco(p["preco"]), icone_produto(p["id"]))
