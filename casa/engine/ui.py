@@ -367,6 +367,7 @@ class HUD:
         larg = int(36 * u) + max(hora.get_width(), sub.get_width()) + int(16 * u)
         alt = hora.get_height() + sub.get_height() + int(8 * u)
         r = caixa(sup, (m, m, larg, alt), (*HUD_FUNDO, 200), raio=int(12 * u), borda=(255, 255, 255, 28), sombra=int(4 * u))
+        self._areas_hud = [pygame.Rect(r)]          # o balão do Steve desvia daqui
         icone_ceu(sup, (r.x + int(20 * u), r.centery), int(7 * u), ceu, world.t)
         sup.blit(hora, (r.x + int(36 * u), r.y + int(4 * u)))
         sup.blit(sub, (r.x + int(36 * u), r.y + int(4 * u) + hora.get_height() - int(2 * u)))
@@ -400,6 +401,7 @@ class HUD:
         lado, folga = int(34 * u), int(5 * u)
         caixa_r = pygame.Rect(m, y + int(8 * u), folga + len(cenas) * (lado + folga), lado + folga * 2)
         caixa(sup, caixa_r, (*HUD_FUNDO, 200), raio=int(12 * u), borda=(255, 255, 255, 28), sombra=int(4 * u))
+        self._areas_hud = getattr(self, "_areas_hud", []) + [caixa_r]
         mouse = pygame.mouse.get_pos()
         alvos, sobre = [], None
         for i, (nome, _titulo) in enumerate(cenas):
@@ -426,7 +428,28 @@ class HUD:
                                 t.get_height() + int(8 * u))
             caixa(sup, fundo, (*HUD_FUNDO, 215), raio=fundo.h // 2)
             sup.blit(t, (fundo.x + int(10 * u), fundo.y + int(4 * u)))
+            self._areas_hud.append(fundo)
         return alvos
+
+    def _desviar_hud(self, r, limite, cx, y_abaixo, folga_ponta):
+        """Tira o balão de cima do relógio e dos ícones: primeiro tenta o lado direito deles
+        (se a ponta ainda alcança o Steve); senão, põe o balão embaixo do Steve.
+        Devolve (rect, embaixo)."""
+        u = self.u
+        for area in getattr(self, "_areas_hud", []):
+            if not r.colliderect(area.inflate(int(6 * u), int(6 * u))):
+                continue
+            ao_lado = r.copy()
+            ao_lado.left = area.right + int(8 * u)
+            if ao_lado.right <= limite.right and ao_lado.left <= cx - folga_ponta and \
+                    not any(ao_lado.colliderect(a) for a in self._areas_hud):
+                r = ao_lado
+                continue
+            embaixo = r.copy()
+            embaixo.top = y_abaixo
+            embaixo.clamp_ip(limite)
+            return embaixo, True
+        return r, False
 
     def sacola(self, sup, itens, total="", pago=False):
         """Cartão "Sacolinha" no canto de cima, à direita: o que o Steve já pegou no mercado.
@@ -514,8 +537,12 @@ class HUD:
         flutua = int(math.sin(pygame.time.get_ticks() / 500) * 2 * u)
         r = pygame.Rect(cx - w // 2, base - h + flutua, w, h)
         r.clamp_ip(sup.get_rect())
+        r, embaixo = self._desviar_hud(r, sup.get_rect(), cx, int((steve.y + 6) * zoom) + int(10 * u), int(8 * u))
         caixa(sup, r, (252, 250, 245), raio=h // 2, sombra=int(4 * u))
-        pygame.draw.polygon(sup, (252, 250, 245), [(cx - 6 * u, r.bottom - 1), (cx + 6 * u, r.bottom - 1), (cx, r.bottom + 8 * u)])
+        if embaixo:
+            pygame.draw.polygon(sup, (252, 250, 245), [(cx - 6 * u, r.top + 1), (cx + 6 * u, r.top + 1), (cx, r.top - 8 * u)])
+        else:
+            pygame.draw.polygon(sup, (252, 250, 245), [(cx - 6 * u, r.bottom - 1), (cx + 6 * u, r.bottom - 1), (cx, r.bottom + 8 * u)])
         sup.blit(s, s.get_rect(center=r.center))
 
     def _balao_fala(self, sup, steve, zoom, txt):
@@ -536,13 +563,16 @@ class HUD:
         base = int((steve.y - 34) * zoom)
         salto = abs(math.sin(pygame.time.get_ticks() / 260)) * 3 * u           # pulinho para chamar atenção
         r = pygame.Rect(cx - w // 2, base - h - int(salto), w, h)
-        r.clamp_ip(sup.get_rect().inflate(-int(8 * u), -int(8 * u)))
+        limite = sup.get_rect().inflate(-int(8 * u), -int(8 * u))
+        r.clamp_ip(limite)
+        r, embaixo = self._desviar_hud(r, limite, cx, int((steve.y + 6) * zoom) + int(12 * u), int(14 * u))
         ponta = max(r.x + int(14 * u), min(r.right - int(14 * u), cx))
         caixa(sup, r, (252, 250, 245), raio=int(14 * u), borda=azul, larg_borda=max(2, int(2 * u)), sombra=int(5 * u))
-        pygame.draw.polygon(sup, (252, 250, 245), [(ponta - 7 * u, r.bottom - 2), (ponta + 7 * u, r.bottom - 2),
-                                                   (ponta, r.bottom + 10 * u)])
-        pygame.draw.lines(sup, azul, False, [(ponta - 7 * u, r.bottom - 1), (ponta, r.bottom + 10 * u),
-                                             (ponta + 7 * u, r.bottom - 1)], max(2, int(2 * u)))
+        borda_y, sentido = (r.top, -1) if embaixo else (r.bottom, 1)      # a ponta aponta para o Steve
+        pygame.draw.polygon(sup, (252, 250, 245), [(ponta - 7 * u, borda_y - 2 * sentido), (ponta + 7 * u, borda_y - 2 * sentido),
+                                                   (ponta, borda_y + 10 * u * sentido)])
+        pygame.draw.lines(sup, azul, False, [(ponta - 7 * u, borda_y - sentido), (ponta, borda_y + 10 * u * sentido),
+                                             (ponta + 7 * u, borda_y - sentido)], max(2, int(2 * u)))
         yy = r.y + pad - int(2 * u)
         for ln in linhas:
             sup.blit(f.render(ln, True, (36, 38, 52)), (r.x + pad, yy))

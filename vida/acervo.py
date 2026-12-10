@@ -212,6 +212,7 @@ def _ler_livros():
     """Estante: livros encontrados (catálogo) + progresso de leitura (banco)."""
     from steve.config import PASTA_LIVROS
     from steve.livros_online import catalogo
+    from steve.reading import _carregar_texto, ETAPAS
     cat = catalogo()
     progresso = {arq: (tit, pos, resumo, concl, quando) for arq, tit, pos, resumo, concl, quando in _consultar(
         "SELECT arquivo, titulo, posicao, resumo, concluido, ultima_leitura FROM livros")}
@@ -221,13 +222,14 @@ def _ler_livros():
         c = cat.get(arq, {})
         tit, pos, resumo, concl, quando = progresso.get(arq, (c.get("titulo", arq), 0, "", 0, None))
         try:
-            tamanho = os.path.getsize(os.path.join(PASTA_LIVROS, arq))
+            tamanho = len(_carregar_texto(arq))   # mesma medida que a leitura usa
         except OSError:
             tamanho = 0
         frac = 1.0 if concl else (min(1.0, pos / tamanho) if tamanho else 0.0)
+        etapas_lidas = ETAPAS if concl else min(ETAPAS, round(frac * ETAPAS))
         out.append({"arquivo": arq, "titulo": c.get("titulo") or tit, "autor": c.get("autor", ""),
                     "url": c.get("url", ""), "motivo": c.get("motivo", ""), "resumo": resumo or "",
-                    "progresso": frac, "concluido": bool(concl), "lendo": pos > 0 and not concl,
+                    "progresso": frac, "etapas": (etapas_lidas, ETAPAS), "concluido": bool(concl), "lendo": pos > 0 and not concl,
                     "data": _data_banco(quando) if quando else (
                         datetime.fromisoformat(c["encontrado_em"]) if c.get("encontrado_em") else None)})
     out.sort(key=lambda l: (not l["lendo"], l["concluido"], -(l["data"].timestamp() if l["data"] else 0)))

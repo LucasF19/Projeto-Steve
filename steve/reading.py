@@ -5,6 +5,9 @@ from .memory import registrar_livro, listar_livros
 
 from .config import PASTA_LIVROS
 TAMANHO_TRECHO = 2000
+ETAPAS = 3    # cada livro é lido em 3 etapas (1/5, 2/5, ...)
+AMOSTRAS_POR_ETAPA = 3     # trechos que o Steve realmente lê em cada etapa
+TAMANHO_AMOSTRA = 1500
 
 
 def sincronizar_livros():
@@ -48,6 +51,56 @@ def ler_trecho(arquivo, posicao):
     terminou = fim >= len(texto)
 
     return trecho, fim, terminou
+
+
+def _ajustar_fim(texto, inicio, fim):
+    """Recua o fim até um parágrafo ou ponto final, para não cortar frases."""
+    if fim >= len(texto):
+        return len(texto)
+    corte = texto.rfind("\n\n", inicio, fim)
+    if corte == -1 or corte - inicio < (fim - inicio) // 2:
+        corte = texto.rfind(". ", inicio, fim)
+    return corte + 1 if corte != -1 and corte > inicio else fim
+
+
+def etapa_atual(arquivo, posicao):
+    """Número da etapa (1..ETAPAS) em que a posição está."""
+    total = len(_carregar_texto(arquivo)) or 1
+    return min(ETAPAS, int(posicao / total * ETAPAS) + 1)
+
+
+def ler_etapa(arquivo, posicao):
+    """Lê a etapa inteira em que a posição está, por amostras espalhadas nela.
+
+    Devolve (trechos, nova_posicao, etapa, terminou)."""
+    texto = _carregar_texto(arquivo)
+    total = len(texto)
+
+    if posicao >= len(texto.strip()):
+        return [], posicao, ETAPAS, True
+
+    etapa = min(ETAPAS, int(posicao / total * ETAPAS) + 1)
+    fim_etapa = total if etapa == ETAPAS else int(total * etapa / ETAPAS)
+
+    trechos = []
+    passo = max(1, (fim_etapa - posicao) // AMOSTRAS_POR_ETAPA)
+    for i in range(AMOSTRAS_POR_ETAPA):
+        inicio = posicao + i * passo
+        if inicio >= fim_etapa:
+            break
+        if i:  # começa num parágrafo, não no meio de uma frase
+            limite = min(fim_etapa, inicio + 500)
+            p = texto.find("\n\n", inicio, limite)
+            if p == -1:
+                p = texto.find(". ", inicio, limite)
+            inicio = p + 2 if p != -1 else inicio
+        fim = _ajustar_fim(texto, inicio, min(inicio + TAMANHO_AMOSTRA, fim_etapa))
+        trecho = texto[inicio:fim].strip()
+        if trecho:
+            trechos.append(trecho)
+
+    terminou = fim_etapa >= total
+    return trechos, fim_etapa, etapa, terminou
 
 
 def escolher_livro(consulta=""):

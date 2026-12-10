@@ -1,7 +1,7 @@
 # Project Steve
 
 Steve é um ser curioso que vive sozinho em uma casa em pixel art e decide por conta própria o que fazer.
-O cérebro é um modelo local (Ollama, `qwen3:8b`); o corpo anda pela casa, pela cozinha e pelo mercadinho do bairro.
+O cérebro é um modelo local (Ollama, `gemma3:4b`); o corpo anda pela casa, pela cozinha e pelo mercadinho do bairro.
 
 ## A sala
 
@@ -45,7 +45,7 @@ a capivara do caixa. Depois volta e guarda tudo na geladeira.
 
 ```
 pip install -r requirements.txt
-ollama serve                       # e, uma vez:  ollama pull qwen3:8b
+ollama serve                       # e, uma vez:  ollama pull gemma3:4b
 python mundo.py                    # assistir o Steve vivendo
 python mundo.py --demo             # sem Ollama, só para ver a casa
 ```

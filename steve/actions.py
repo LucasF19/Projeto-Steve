@@ -8,7 +8,7 @@ from . import livros_online, musicas, mercado, cozinha
 from . import interior
 from .memory import registrar_livro
 from .drawing import executar_desenho
-from .reading import sincronizar_livros, ler_trecho, escolher_livro
+from .reading import sincronizar_livros, ler_trecho, ler_etapa, escolher_livro, ETAPAS
 from .memory import salvar_memoria, atualizar_leitura
 
 def executar_acao(acao):
@@ -98,21 +98,23 @@ def executar_acao(acao):
 
         arquivo, titulo, posicao, resumo, _ = livro
 
-        trecho, nova_posicao, terminou = ler_trecho(arquivo, posicao)
+        trechos, nova_posicao, etapa, terminou = ler_etapa(arquivo, posicao)
 
-        if not trecho:
+        if not trechos:
             atualizar_leitura(arquivo, nova_posicao, resumo, concluido=True)
             return f"Steve já tinha chegado ao fim de '{titulo}'."
 
-        print(f"\nSteve está lendo: {titulo}")
+        print(f"\nSteve está lendo: {titulo} (etapa {etapa}/{ETAPAS})")
 
-        reacao, novo_resumo = interpretar_leitura(titulo, trecho, resumo)
+        reacao, novo_resumo = interpretar_leitura(
+            titulo, "\n\n[...]\n\n".join(trechos), resumo, etapa=etapa, total_etapas=ETAPAS)
 
         atualizar_leitura(arquivo, nova_posicao, novo_resumo, concluido=terminou)
 
+        progresso = f"Etapa {etapa}/{ETAPAS} concluída"
         final = "\n\nSteve terminou o livro!" if terminou else ""
-        
-        return f"Lendo '{titulo}':\n{reacao}{final}"
+
+        return f"Lendo '{titulo}' — {progresso}:\n{reacao}{final}"
 
     else:
         return "Steve não conseguiu executar essa ação."
