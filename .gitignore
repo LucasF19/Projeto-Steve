@@ -3,3 +3,8 @@ __pycache__/
 .env
 .env.example
 dados/steve.log
+
+# Tudo que o Steve gera (memórias, livros, desenhos, despensa...) é local:
+# quem clona o repositório começa com um Steve zerado.
+dados/*
+!dados/.gitkeep
