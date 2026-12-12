@@ -522,7 +522,7 @@ class HUD:
 
     def balao(self, sup, steve, zoom, txt, destaque=False):
         """Balão de pensamento sobre a cabeça do Steve.
-        destaque=True: balão grande de fala (ele puxou assunto com o Lucas)."""
+        destaque=True: balão grande de fala (ele puxou assunto com a pessoa)."""
         if not txt or steve.mode == "sleeping":
             return
         if destaque:

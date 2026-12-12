@@ -9,7 +9,7 @@ e a vontade de puxar conversa.
 - Projeto: uma meta de vários dias ("entender os vulcões"). As atividades
   que avançam nele ganham peso nas decisões; com PASSOS_PROJETO passos ele
   conclui, e se ficar tempo demais sem avançar, desiste.
-- Iniciativa: decide quando vale a pena puxar conversa com o Lucas.
+- Iniciativa: decide quando vale a pena puxar conversa.
 
 O estado fica salvo em dados/interior.json (sobrevive entre execuções).
 """
@@ -21,6 +21,7 @@ import unicodedata
 from datetime import datetime
 
 from .config import PASTA_DADOS
+from . import pessoa
 from .necessidades import palavras_chave
 
 ARQUIVO = PASTA_DADOS / "interior.json"
@@ -44,7 +45,7 @@ ACONTECIMENTOS = {
     "livro_nao_achado": (-10, "desapontado", "não encontrei o livro que eu queria"),
     "musica_nova": (9, "animado", "achei uma música nova para a playlist"),
     "musica_nao_achada": (-8, "desapontado", "não encontrei nenhuma música"),
-    "conversa": (8, "acompanhado", "o Lucas veio conversar comigo"),
+    "conversa": (8, "acompanhado", "vieram conversar comigo"),
     "passeio": (10, "animado", "saí de casa e fui ao mercadinho"),
     "refeicao": (8, "satisfeito", "cozinhei e comi uma comida gostosa"),
     "despensa_vazia": (-4, "desapontado", "fui cozinhar e não tinha nada em casa"),
@@ -86,7 +87,7 @@ class Interior:
         self.projeto = None                  # ver definir_projeto()
         self.concluidos = []                 # títulos dos últimos projetos concluídos
         self.ultimo_consolidado = 0          # id da última memória já resumida no diário
-        self.ultima_fala = 0.0               # última vez que ele e o Lucas se falaram (time.time)
+        self.ultima_fala = 0.0               # última vez que ele e a pessoa se falaram (time.time)
         self.atividades_desde_fala = 0
         self._carregar()
 
@@ -311,7 +312,7 @@ class Interior:
 
     # ------------------------------------------------------------------ conversa e iniciativa
     def conversou(self):
-        """O Lucas falou com o Steve."""
+        """A pessoa falou com o Steve."""
         with self._trava:
             self.ultima_fala = time.time()
             self.atividades_desde_fala = 0
@@ -329,7 +330,7 @@ class Interior:
             silencio_h = (time.time() - self.ultima_fala) / 3600 if self.ultima_fala else 99.0
             desde = self.atividades_desde_fala
         if abertura:                               # o programa acabou de abrir
-            return "o Lucas acabou de chegar para te ver" if silencio_h >= 1 else None
+            return f"{pessoa.como_chamar()} acabou de chegar para te ver" if silencio_h >= 1 else None
         if not saida or saida.get("tipo") == "dormir" or desde < 3:
             return None
         tipo, texto = saida.get("tipo"), saida.get("texto") or ""

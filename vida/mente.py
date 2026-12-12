@@ -39,7 +39,7 @@ class Mente(threading.Thread):
             self._avisar("erro", mensagem=f"Não consegui abrir a memória: {erro}")
             return
 
-        self._puxar_assunto(abertura=True)       # o Lucas acabou de abrir a casa
+        self._puxar_assunto(abertura=True)       # a pessoa acabou de abrir a casa
 
         ciclo = 1
         while not self.encerrar.is_set():
@@ -99,7 +99,7 @@ class Mente(threading.Thread):
             self._avisar("fala", texto=fala, erro=False, iniciativa=True)
 
     def falar(self, mensagem, contexto="", conversa_recente=""):
-        """O Lucas mandou uma mensagem: o Steve responde numa thread própria,
+        """A pessoa mandou uma mensagem: o Steve responde numa thread própria,
         sem interromper o que está fazendo. A resposta chega como evento 'fala'."""
         conversar = getattr(self.cerebro, "conversar", None)
         if not conversar:

@@ -1,12 +1,14 @@
-"""O Steve desenha à mão, como quem rabisca com o lápis do Paint.
+"""O Steve desenha à mão, como quem rabisca no papel com caneta e canetinhas.
 
-O modelo planeja o desenho com formas simples (círculo, polígono, traço...),
+O modelo planeja o desenho com formas simples (traço, círculo, curva...),
 mas nada sai geométrico: cada forma é refeita como gesto de mão.
 
-- linhas tremem devagar ao longo do caminho (não em zigue-zague);
+- o contorno é de caneta grossa e redonda, com a mão tremendo devagar;
+- traços fechados contornam a silhueta e podem ser pintados por dentro;
 - círculos não fecham direito: começam num ponto e passam um pouco dele;
 - cantos de retângulos e polígonos passam do ponto, como traços separados;
-- o preenchimento é rabiscado com o lápis, vai e volta, deixando falhas.
+- a pintura é de canetinha, vai e volta, deixando falhas no papel;
+- o desenho é enquadrado no fim: o assunto fica grande, no meio do papel.
 """
 from PIL import Image, ImageChops, ImageDraw
 from datetime import datetime
@@ -141,11 +143,11 @@ class Tela:
     def _escalar(self, pontos):
         return [(x * ESCALA, y * ESCALA) for x, y in pontos]
 
-    def lapis(self, pontos, cor, espessura=3):
-        """Traço de lápis: fino, quase constante, com pressão variando um pouco."""
+    def lapis(self, pontos, cor, espessura=4):
+        """Traço de caneta: grosso, redondo e quase constante, com a pressão variando um pouco."""
         pts = self._escalar(pontos)
-        base = max(1.2, 0.55 * espessura) * ESCALA
-        pressao = Ruido(0.18)
+        base = max(2.0, 0.95 * espessura) * ESCALA
+        pressao = Ruido(0.1)
         dist = 0.0
         for i in range(len(pts) - 1):
             (x0, y0), (x1, y1) = pts[i], pts[i + 1]
@@ -156,13 +158,13 @@ class Tela:
             self.pincel.ellipse((x1 - r, y1 - r, x1 + r, y1 + r), fill=cor)
 
     def rabiscar(self, contorno, cor):
-        """Preenche a área com o lápis indo e voltando, deixando falhas de papel."""
+        """Pinta a área com a canetinha indo e voltando, deixando falhas de papel."""
         xs, ys = [p[0] for p in contorno], [p[1] for p in contorno]
         cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
         raio = math.hypot(max(xs) - min(xs), max(ys) - min(ys)) / 2 + 6
-        ang = math.radians(random.uniform(-60, -30))
+        ang = math.radians(random.choice((-1, 1)) * random.uniform(25, 65))
         ca, sa = math.cos(ang), math.sin(ang)
-        passo = random.uniform(6.0, 9.0)
+        passo = random.uniform(5.0, 7.0)
 
         # zigue-zague contínuo, no sistema girado, e depois de volta para a tela
         zig, k, lado = [], -raio, -1
@@ -176,7 +178,7 @@ class Tela:
         rabisco = tremer(mundo, 1.5)
 
         camada = Image.new("L", self.imagem.size, 0)
-        ImageDraw.Draw(camada).line(self._escalar(rabisco), fill=255, width=max(2, int(1.7 * ESCALA)), joint="curve")
+        ImageDraw.Draw(camada).line(self._escalar(rabisco), fill=255, width=int(4.2 * ESCALA), joint="curve")
         # a mão sai um pouquinho da linha
         mascara = Image.new("L", self.imagem.size, 0)
         ImageDraw.Draw(mascara).polygon(self._escalar(contorno), fill=255, outline=255, width=int(5 * ESCALA))
@@ -209,11 +211,75 @@ def ponto(p):
     return (coordenada(p[0]), coordenada(p[1]))
 
 
-def espessura_de(elemento, padrao=3):
+def espessura_de(elemento, padrao=4):
     try:
         return max(1, min(12, int(elemento.get("espessura", padrao))))
     except (TypeError, ValueError):
         return padrao
+
+
+# ---------------------------------------------------------------- enquadramento
+MARGEM = 55          # px livres em volta do desenho enquadrado
+AMPLIACAO_MAX = 2.5  # um rabisco pequeno no canto cresce no máximo isso
+
+
+def _pontos_do_elemento(el):
+    """Pontos que delimitam o elemento (para achar a caixa do desenho inteiro)."""
+    forma = el.get("forma")
+    if forma in ("traco", "poligono"):
+        return [ponto(p) for p in el["pontos"]]
+    if forma == "curva":
+        return [ponto(el[k]) for k in ("inicio", "controle1", "controle2", "fim")]
+    if forma == "linha":
+        return [ponto(el["inicio"]), ponto(el["fim"])]
+    if forma in ("circulo", "elipse"):
+        cx, cy = ponto(el["centro"])
+        rx = coordenada(el.get("raio", 40) if forma == "circulo" else el.get("rx", 60))
+        ry = coordenada(el.get("raio", 40) if forma == "circulo" else el.get("ry", 40))
+        return [(cx - rx, cy - ry), (cx + rx, cy + ry)]
+    if forma == "retangulo":
+        x, y = ponto(el["posicao"])
+        return [(x, y), (x + coordenada(el.get("largura", 100)), y + coordenada(el.get("altura", 60)))]
+    return []
+
+
+def enquadrar(elementos):
+    """Amplia e centraliza o desenho para ocupar o papel (o modelo costuma desenhar pequeno e num canto).
+    Devolve novos elementos; os que não dá para ler passam como estão (e são recusados depois)."""
+    pts = []
+    for el in elementos:
+        try:
+            pts += _pontos_do_elemento(el)
+        except (TypeError, KeyError, IndexError, ValueError, AttributeError):
+            pass
+    if len(pts) < 2:
+        return elementos
+    x0, x1 = min(p[0] for p in pts), max(p[0] for p in pts)
+    y0, y1 = min(p[1] for p in pts), max(p[1] for p in pts)
+    util = TAMANHO - 2 * MARGEM
+    k = min(util / max(x1 - x0, 1), util / max(y1 - y0, 1), AMPLIACAO_MAX)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+
+    def mover(p):
+        return [round(TAMANHO / 2 + (p[0] - cx) * k, 1), round(TAMANHO / 2 + (p[1] - cy) * k, 1)]
+
+    novos = []
+    for el in elementos:
+        try:
+            e = dict(el)
+            for chave in ("pontos",):
+                if chave in e:
+                    e[chave] = [mover(ponto(p)) for p in e[chave]]
+            for chave in ("inicio", "controle1", "controle2", "fim", "centro", "posicao"):
+                if chave in e:
+                    e[chave] = mover(ponto(e[chave]))
+            for chave in ("raio", "rx", "ry", "largura", "altura"):
+                if chave in e:
+                    e[chave] = coordenada(e[chave]) * k
+            novos.append(e)
+        except (TypeError, KeyError, IndexError, ValueError, AttributeError):
+            novos.append(el)
+    return novos
 
 
 # ---------------------------------------------------------------- desenho
@@ -225,6 +291,7 @@ def executar_desenho(plano):
         raise ValueError("Lista de elementos inválida.")
     if len(elementos) > 80:
         raise ValueError("O desenho ultrapassou o limite de elementos.")
+    elementos = enquadrar(elementos)
 
     desenhados = 0
     for el in elementos:
@@ -238,6 +305,13 @@ def executar_desenho(plano):
         raise ValueError("Nenhum elemento do desenho era válido.")
 
     return tela.salvar()
+
+
+def _encorpado(pts):
+    """A figura tem área de verdade? (compara a área com a de um círculo do mesmo perímetro)"""
+    area = abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]))) / 2
+    perimetro = sum(math.hypot(x1 - x0, y1 - y0) for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]))
+    return perimetro > 0 and area > 300 and 4 * math.pi * area / perimetro ** 2 > 0.12
 
 
 def _contorno_a_mao(tela, pontos, cor, esp):
@@ -258,7 +332,14 @@ def _desenhar_elemento(tela, el):
         pts = [ponto(p) for p in el["pontos"]]
         if len(pts) < 2:
             raise ValueError("Traço inválido.")
-        tela.lapis(tremer(suavizar(pts, 3), 2.5), cor, esp)
+        fechado = (el.get("fechado") is True or bool(fundo)) and len(pts) >= 3
+        if fechado:
+            if fundo and _encorpado(pts):         # linha quase reta "fechada" não vira mancha
+                tela.rabiscar(suavizar(pts + pts[:1], 2), fundo)
+            # a mão fecha a volta e passa um pouquinho do começo
+            pts = pts + pts[:1] + [(pts[0][0] + (pts[1][0] - pts[0][0]) * 0.25,
+                                    pts[0][1] + (pts[1][1] - pts[0][1]) * 0.25)]
+        tela.lapis(tremer(suavizar(pts, 2), 2.0), cor, esp)
 
     elif forma == "curva":
         pts = bezier(ponto(el["inicio"]), ponto(el["controle1"]), ponto(el["controle2"]), ponto(el["fim"]))

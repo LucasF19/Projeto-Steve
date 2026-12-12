@@ -15,6 +15,7 @@ import time
 import webbrowser
 from datetime import datetime, timezone
 
+from steve import pessoa
 from steve.config import ARQUIVO_PESQUISAS, DATABASE, PASTA_DESENHOS
 
 VALIDADE = 5.0      # segundos de cache
@@ -163,7 +164,7 @@ NOMES_MEMORIA = {"pesquisa": "Pesquisa", "decisao": "Decisão", "curiosidade": "
                  "sonho": "Sonho", "intencao": "Intenção", "reflexao": "Reflexão", "descanso": "Descanso",
                  "criacao": "Criação", "musica": "Música", "livro": "Livro", "diario": "Diário",
                  "gosto": "Gosto", "opiniao": "Opinião", "projeto": "Projeto", "conquista": "Conquista",
-                 "usuario": "Lucas", "mercado": "Mercado", "receita": "Receita"}
+                 "usuario": "Você", "mercado": "Mercado", "receita": "Receita"}
 
 
 # Grupos dos filtros da aba Memórias: (chave, nome, tipos). "conversa" é calculado (ver _ler_memorias).
@@ -185,9 +186,9 @@ def _ler_memorias():
     for i, (tipo, conteudo, data) in enumerate(linhas):
         texto = re.sub(r"\s+", " ", str(conteudo or "")).strip()
         anterior = linhas[i + 1][0] if i + 1 < len(linhas) else None
-        # a resposta do Steve é guardada logo depois da mensagem do Lucas
+        # a resposta do Steve é guardada logo depois da mensagem da pessoa
         conversa = tipo == "usuario" or (tipo == "steve" and (anterior == "usuario" or texto.startswith("(Puxei conversa")))
-        rotulo = "Lucas" if tipo == "usuario" else "Steve respondeu" if conversa else             NOMES_MEMORIA.get(tipo, (tipo or "").capitalize())
+        rotulo = (pessoa.nome() or "Você") if tipo == "usuario" else "Steve respondeu" if conversa else NOMES_MEMORIA.get(tipo, (tipo or "").capitalize())
         if texto.startswith("(Puxei conversa"):
             rotulo, texto = "Steve puxou assunto", texto.split(")", 1)[-1].strip()
         out.append({"tipo": tipo, "grupo": "conversa" if conversa else tipo, "rotulo": rotulo,

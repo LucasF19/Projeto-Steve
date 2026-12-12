@@ -26,7 +26,7 @@ __all__ = ["preparar", "decidir", "executar_decisao", "necessidades", "definir_r
 
 
 def conversar(mensagem, contexto="", conversa_recente=""):
-    """O Lucas falou com o Steve: ele responde (e guarda a conversa na memória)."""
+    """A pessoa falou com o Steve: ele responde (e guarda a conversa na memória)."""
     _interior.atual().conversou()
     return pensar(mensagem, contexto, conversa_recente).strip()
 
@@ -38,7 +38,7 @@ def interior():
 
 def iniciativa(saida=None, abertura=False):
     """Se o Steve quiser puxar conversa agora, devolve o que ele diz; senão, None.
-    abertura=True: o programa acabou de abrir (o Lucas chegou)."""
+    abertura=True: o programa acabou de abrir (a pessoa chegou)."""
     it = _interior.atual()
     motivo = it.quer_puxar_assunto(saida, abertura)
     if not motivo:

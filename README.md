@@ -50,6 +50,8 @@ python mundo.py                    # assistir o Steve vivendo
 python mundo.py --demo             # sem Ollama, só para ver a casa
 ```
 
+Na primeira vez, o Steve pergunta o seu nome para saber como te chamar (dá para mudar depois no menu do ESC).
+
 Outros modos: `python conversar.py` (conversa no terminal), `python autonomo.py` (só terminal) e
 `python -m casa.engine.jogar` (você controla o Steve pelo teclado).
 

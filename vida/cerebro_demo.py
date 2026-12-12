@@ -8,7 +8,7 @@ sonhar e variar de atividade.
 import random
 import time
 
-from steve import cozinha, mercado
+from steve import cozinha, mercado, pessoa
 from steve.interior import Interior
 from steve.necessidades import Necessidades, sementes
 
@@ -20,8 +20,8 @@ INTERIOR.adicionar_gosto("o céu ao entardecer")
 INTERIOR.adicionar_gosto("música MPB", forca=0.5)
 
 _FALAS_DEMO = {
-    "abertura": "Ah, você chegou! Eu estava aqui pensando nas abelhas de novo... (demonstração)",
-    "pesquisar": "Lucas, olha só o que eu descobri agora há pouco! Quer que eu te conte? (demonstração)",
+    "abertura": "Ah, você chegou{nome}! Eu estava aqui pensando nas abelhas de novo... (demonstração)",
+    "pesquisar": "Olha só o que eu descobri agora há pouco! Quer que eu te conte? (demonstração)",
     "desenhar": "Terminei um desenho! Não ficou perfeito, mas gostei das cores. (demonstração)",
     "procurar_musica": "Achei uma música nova para a playlist, acho que você vai gostar. (demonstração)",
     "ir_ao_mercado": "Voltei do mercadinho! A Dona Cida mandou um oi pra você. (demonstração)",
@@ -133,7 +133,8 @@ def iniciativa(saida=None, abertura=False):
     time.sleep(random.uniform(0.5, 1.5))
     INTERIOR.falou_por_conta()
     chave = "abertura" if abertura else (saida or {}).get("tipo")
-    return _FALAS_DEMO.get(chave, _FALAS_DEMO["outro"])
+    nome = pessoa.nome()
+    return _FALAS_DEMO.get(chave, _FALAS_DEMO["outro"]).replace("{nome}", f", {nome}" if nome else "")
 
 
 def conversar(mensagem, contexto="", conversa_recente=""):

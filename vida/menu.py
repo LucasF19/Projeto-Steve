@@ -17,6 +17,7 @@ class Menu:
         return [
             ("Continuar", "voltar para a casa", "continuar"),
             (f"Painel {outro}", "trocar as cores do painel (F2)", "tema"),
+            ("Mudar seu nome", "como o Steve te chama", "nome"),
             ("Minimizar", "esconder a janela na barra de tarefas", "minimizar"),
             ("Fechar o Steve", "sair do aplicativo", "fechar"),
         ]

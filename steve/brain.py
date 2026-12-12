@@ -1,4 +1,5 @@
 import json
+import random
 import re
 import requests
 from collections import Counter
@@ -7,6 +8,7 @@ from .personality import STEVE
 from . import interior as _interior
 from . import mercado as _mercado
 from . import cozinha as _cozinha
+from . import pessoa as _pessoa
 from .memory import (
     recuperar_memorias,
     salvar_memoria,
@@ -391,10 +393,11 @@ def registrar_conhecimento_da_pesquisa(consulta, conclusao):
 
 
 def pensar(mensagem, contexto="", conversa_recente=""):
-    """Responde ao Lucas. contexto: o que está acontecendo na casa agora;
+    """Responde a quem está conversando com ele. contexto: o que está acontecendo na casa agora;
     conversa_recente: as últimas falas desta conversa."""
     historico = montar_historico()
     memoria_relevante = consultar_propria_memoria(mensagem)
+    quem = _pessoa.como_chamar()
 
     prompt = f"""
 
@@ -410,11 +413,11 @@ def pensar(mensagem, contexto="", conversa_recente=""):
     CONHECIMENTOS ANTERIORES RELACIONADOS AO ASSUNTO:
     {memoria_relevante}
 
-    O Lucas está conversando com você agora.
+    Quem está conversando com você agora: {quem}.
     Seu humor pode aparecer no jeito de falar, sem exagero.
     {("Conversa até aqui:" + chr(10) + conversa_recente) if conversa_recente else ""}
 
-    Lucas acabou de dizer:
+    O que {quem} acabou de dizer:
     {mensagem}
 
     Considere os conhecimentos anteriores antes de responder.
@@ -982,7 +985,7 @@ def consolidar_dia(maximo=30):
     {lembrancas}
 
     Escreva como alguém que conta o próprio dia: o que fez, o que descobriu, o que sentiu,
-    o que conversou com o Lucas (se conversou). Junte o que estiver ligado. Não invente nada.
+    o que conversou com {_pessoa.como_chamar()} (se conversou). Junte o que estiver ligado. Não invente nada.
 
     Responda exclusivamente em JSON:
     {{
@@ -1014,7 +1017,8 @@ def consolidar_dia(maximo=30):
 
 
 def puxar_assunto(motivo, ocorrido=""):
-    """O Steve puxa conversa com o Lucas por conta própria. Devolve a fala."""
+    """O Steve puxa conversa por conta própria. Devolve a fala."""
+    quem = _pessoa.como_chamar()
     prompt = f"""
 
     COMO VOCÊ ESTÁ:
@@ -1026,10 +1030,10 @@ def puxar_assunto(motivo, ocorrido=""):
 
     {("O que acabou de acontecer:" + chr(10) + "    " + " ".join(ocorrido.split())[:1200]) if ocorrido else ""}
 
-    O Lucas é a pessoa que conversa com você de vez em quando.
-    Você decidiu puxar conversa com ele por conta própria, porque {motivo}.
+    Quem conversa com você de vez em quando: {quem}.
+    Você decidiu puxar essa conversa por conta própria, porque {motivo}.
 
-    Fale com ele com naturalidade, como quem chama um amigo: conte algo, mostre
+    Fale com naturalidade, como quem chama um amigo: conte algo, mostre
     uma descoberta, faça uma pergunta ou comente o que está sentindo.
     Não faça um resumo longo. Não invente acontecimentos.
 
@@ -1037,7 +1041,7 @@ def puxar_assunto(motivo, ocorrido=""):
     """
     fala = limpar_fala(consultar_ia(prompt, num_predict=220, temperatura=0.85))
     if fala:
-        salvar_memoria("steve", f"(Puxei conversa com o Lucas) {fala}")
+        salvar_memoria("steve", f"(Puxei conversa com {quem}) {fala}")
     return fala
 
 
@@ -1152,101 +1156,129 @@ def interpretar_pesquisa(consulta, resultados):
 
     return resposta
 
+# Para os desenhos não saírem todos iguais: cada vez ele parte de um tipo de assunto e de uma paleta.
+ASSUNTOS_DESENHO = [
+    "um bicho visto de perto (só a cabeça ou o corpo inteiro)", "um objeto do dia a dia da sua casa",
+    "uma planta, flor ou árvore", "um rosto ou personagem inventado", "uma comida ou bebida",
+    "um lugar visto pela janela", "um animal fazendo alguma coisa", "algo que você aprendeu recentemente",
+    "um sentimento desenhado como uma criatura", "um veículo ou uma máquina", "algo do fundo do mar",
+    "um inseto ou bichinho pequeno", "um instrumento musical", "uma construção ou casa diferente",
+]
+PALETAS_DESENHO = [
+    ("#2b2d42", ["#e07a5f", "#f2cc8f", "#81b29a"]),
+    ("#1d3557", ["#457b9d", "#a8dadc", "#e63946"]),
+    ("#3d2c2e", ["#d4a373", "#ccd5ae", "#e76f51"]),
+    ("#22223b", ["#9a8c98", "#c9ada7", "#f4a261"]),
+    ("#264027", ["#6a994e", "#a7c957", "#f2e8cf"]),
+    ("#3a0ca3", ["#f72585", "#4cc9f0", "#ffd166"]),
+    ("#4a2c2a", ["#f4a259", "#5b8e7d", "#bc4b51"]),
+    ("#2f3e46", ["#84a98c", "#ffb703", "#fb8500"]),
+]
+
+
+# Exemplos de como montar uma figura (um sorteado por desenho, para o modelo não copiar sempre o mesmo).
+# C = contorno, A/B/D = cores da paleta do momento.
+EXEMPLOS_DESENHO = {
+    "um peixe": [
+        '{"forma":"traco","fechado":true,"pontos":[[150,300],[200,240],[290,215],[380,235],[430,290],[380,350],[290,370],[200,350]],"cor":"C","espessura":6,"preenchimento":"A"}',
+        '{"forma":"traco","fechado":true,"pontos":[[430,290],[500,225],[485,300],[505,370]],"cor":"C","espessura":6,"preenchimento":"B"}',
+        '{"forma":"circulo","centro":[365,280],"raio":10,"cor":"C","preenchimento":"C"}',
+        '{"forma":"curva","inicio":[290,230],"controle1":[260,270],"controle2":[260,320],"fim":[290,355],"cor":"C","espessura":4}',
+        '{"forma":"traco","pontos":[[200,300],[215,310],[205,320]],"cor":"C","espessura":4}',
+    ],
+    "uma xícara": [
+        '{"forma":"traco","fechado":true,"pontos":[[180,250],[420,250],[405,400],[370,440],[230,440],[195,400]],"cor":"C","espessura":6,"preenchimento":"A"}',
+        '{"forma":"traco","pontos":[[420,290],[470,295],[480,340],[455,375],[408,378]],"cor":"C","espessura":6}',
+        '{"forma":"elipse","centro":[300,455],"rx":170,"ry":25,"cor":"C","preenchimento":"B","espessura":5}',
+        '{"forma":"traco","pontos":[[250,220],[265,190],[245,160],[262,125]],"cor":"C","espessura":4}',
+        '{"forma":"traco","pontos":[[330,220],[345,190],[325,160],[342,125]],"cor":"C","espessura":4}',
+        '{"forma":"traco","pontos":[[195,320],[300,330],[410,320]],"cor":"D","espessura":5}',
+    ],
+    "uma flor": [
+        '{"forma":"traco","pontos":[[300,330],[292,400],[306,470],[298,545]],"cor":"C","espessura":6}',
+        '{"forma":"traco","fechado":true,"pontos":[[300,120],[350,165],[415,165],[400,230],[445,280],[380,305],[360,370],[300,340],[240,370],[220,305],[155,280],[200,230],[185,165],[250,165]],"cor":"C","espessura":6,"preenchimento":"A"}',
+        '{"forma":"circulo","centro":[300,255],"raio":38,"cor":"C","preenchimento":"B","espessura":5}',
+        '{"forma":"traco","fechado":true,"pontos":[[302,455],[360,410],[405,425],[355,470]],"cor":"C","espessura":5,"preenchimento":"D"}',
+    ],
+    "uma casinha": [
+        '{"forma":"traco","fechado":true,"pontos":[[170,300],[430,300],[432,500],[168,500]],"cor":"C","espessura":6,"preenchimento":"A"}',
+        '{"forma":"traco","fechado":true,"pontos":[[140,312],[300,170],[460,312]],"cor":"C","espessura":6,"preenchimento":"B"}',
+        '{"forma":"traco","fechado":true,"pontos":[[270,500],[270,405],[330,405],[330,500]],"cor":"C","espessura":5,"preenchimento":"D"}',
+        '{"forma":"traco","fechado":true,"pontos":[[195,340],[245,340],[245,385],[195,385]],"cor":"C","espessura":5}',
+        '{"forma":"traco","pontos":[[380,250],[380,190],[410,190],[410,275]],"cor":"C","espessura":5}',
+    ],
+    "um passarinho": [
+        '{"forma":"traco","fechado":true,"pontos":[[170,330],[215,255],[300,225],[370,240],[420,300],[380,380],[280,405],[210,385]],"cor":"C","espessura":6,"preenchimento":"A"}',
+        '{"forma":"traco","fechado":true,"pontos":[[240,310],[320,285],[350,335],[275,355]],"cor":"C","espessura":5,"preenchimento":"B"}',
+        '{"forma":"traco","fechado":true,"pontos":[[415,285],[470,300],[418,318]],"cor":"C","espessura":5,"preenchimento":"D"}',
+        '{"forma":"circulo","centro":[380,280],"raio":9,"cor":"C","preenchimento":"C"}',
+        '{"forma":"traco","pontos":[[280,402],[272,460],[255,475]],"cor":"C","espessura":5}',
+        '{"forma":"traco","pontos":[[320,398],[318,460],[300,475]],"cor":"C","espessura":5}',
+    ],
+}
+
+
+def _exemplo_desenho(contorno, cores):
+    nome, partes = random.choice(list(EXEMPLOS_DESENHO.items()))
+    trocas = {'"C"': f'"{contorno}"', '"A"': f'"{cores[0]}"', '"B"': f'"{cores[1]}"', '"D"': f'"{cores[2]}"'}
+    texto = ",".join(partes)
+    for velho, novo in trocas.items():
+        texto = texto.replace(velho, novo)
+    return nome, '{"titulo":"...","motivo":"...","elementos":[' + texto + "]}"
+
+
 def planejar_desenho(inspiracao=""):
+    assunto = random.choice(ASSUNTOS_DESENHO)
+    contorno, cores = random.choice(PALETAS_DESENHO)
+    anteriores = []
+    for texto in recuperar_por_tipo("criacao", 6):
+        achado = re.search(r"T[íi]tulo:\s*(.+)", str(texto or ""))
+        if achado:
+            anteriores.append(achado.group(1).strip())
+    evitar = ("\n    Seus últimos desenhos (NÃO repita esses assuntos): " + "; ".join(anteriores)) if anteriores else ""
+    nome_exemplo, exemplo = _exemplo_desenho(contorno, cores)
+
     prompt = f"""
 
-    Você desenha à mão livre, com lápis de cor, como quem rabisca
-    no Paint: as linhas saem tortas e o preenchimento é rabiscado.
-    Não precisa ser perfeito, precisa ter personalidade.
-    As formas abaixo são só o jeito de dizer onde sua mão vai passar.
+    Você desenha à mão livre num papel, com uma caneta preta grossa e canetinhas coloridas.
+    O desenho é um esboço simples e expressivo, do jeito que uma pessoa rabisca:
+    contornos feitos de uma vez, meio tortos, sem régua e sem formas perfeitas.
 
     Inspiração do momento: {inspiracao or 'livre'}
+    Ponto de partida desta vez: {assunto}.{evitar}
 
-    Desenhe algo ligado a essa inspiração, mas escolha
-    o motivo principal com liberdade.
-    Evite desenhar o mesmo objeto dos desenhos anteriores.
+    Escolha UM assunto principal ligado à inspiração e desenhe-o GRANDE, no meio do papel.
+    Pouco ou nenhum fundo. Personalidade vale mais que perfeição.
 
-    Formas disponíveis (todas aceitam "cor" e "espessura";
-    as fechadas aceitam "preenchimento" opcional):
+    Paleta desta vez: contorno {contorno}; cores {", ".join(cores)}.
 
-    - traco: {{"forma":"traco","pontos":[[x,y],[x,y],...],
-      "cor":"#RRGGBB","espessura":3}} (use 8 a 20 pontos)
+    Formas disponíveis (todas aceitam "cor" e "espessura"):
 
-    - curva: {{"forma":"curva","inicio":[x,y],
-      "controle1":[x,y],"controle2":[x,y],"fim":[x,y],
-      "cor":"#RRGGBB"}}
+    - traco: linha à mão passando pelos pontos (use de 6 a 25 pontos).
+      Com "fechado":true a linha volta ao começo e aceita "preenchimento".
+      {{"forma":"traco","pontos":[[x,y],...],"cor":"#RRGGBB","espessura":5,"fechado":true,"preenchimento":"#RRGGBB"}}
+    - curva: {{"forma":"curva","inicio":[x,y],"controle1":[x,y],"controle2":[x,y],"fim":[x,y],"cor":"#RRGGBB"}}
+    - linha: {{"forma":"linha","inicio":[x,y],"fim":[x,y],"cor":"#RRGGBB"}}
+    - circulo: {{"forma":"circulo","centro":[x,y],"raio":20,"cor":"#RRGGBB","preenchimento":"#RRGGBB"}}
+    - elipse: {{"forma":"elipse","centro":[x,y],"rx":30,"ry":15,"cor":"#RRGGBB"}}
 
-    - linha: {{"forma":"linha","inicio":[x,y],
-      "fim":[x,y],"cor":"#RRGGBB"}}
+    COMO DESENHAR:
 
-    - circulo: {{"forma":"circulo","centro":[x,y],
-      "raio":50,"cor":"#RRGGBB","preenchimento":"#RRGGBB"}}
+    - Contorne a figura principal com "traco" fechado, seguindo a silhueta de verdade
+      (orelhas, patas, folhas, alças...), e pinte por dentro com uma cor da paleta.
+    - Depois os detalhes por cima: olhos, boca, listras, janelas... com tracos curtos,
+      curvas e circulos pequenos.
+    - Circulos e elipses só para coisas pequenas e redondas (olhos, botões, frutas).
+    - Contornos na cor {contorno}, espessura 4 a 7. Detalhes com espessura 3 a 5.
+    - Use de 8 a 25 elementos. Coordenadas entre 0 e 600.
+    - Escreva o JSON compacto, sem quebras de linha.
 
-    - elipse: {{"forma":"elipse","centro":[x,y],
-      "rx":80,"ry":40,"cor":"#RRGGBB",
-      "preenchimento":"#RRGGBB"}}
+    EXEMPLO de como montar uma figura ({nome_exemplo}). Ele só mostra a estrutura:
+    NÃO desenhe {nome_exemplo}; desenhe o SEU assunto, com a silhueta dele.
+    {exemplo}
 
-    - retangulo: {{"forma":"retangulo","posicao":[x,y],
-      "largura":100,"altura":60,"cor":"#RRGGBB",
-      "preenchimento":"#RRGGBB"}}
-
-    - poligono: {{"forma":"poligono","pontos":[[x,y],[x,y],[x,y]],
-      "cor":"#RRGGBB","preenchimento":"#RRGGBB"}}
-
-    REGRAS:
-
-    - Componha uma cena com sentido (sol, montanha, casa,
-      árvore, rosto etc.).
-    - Para coisas vivas ou orgânicas (bichos, pessoas, plantas,
-      nuvens, cabelo, fumaça, ondas) prefira "traco" e "curva",
-      contornando a figura à mão livre em vez de montar com círculos.
-    - Use entre 12 e 30 elementos (prefira formas grandes a muitos detalhes).
-    - Escreva o JSON compacto, sem quebras de linha nem espaços extras.
-    - Desenhe primeiro o fundo e as formas grandes,
-      depois os detalhes.
-    - Use cores escuras ou saturadas, nunca cores quase brancas.
-    - Espessura entre 2 e 6.
-    - Preencha formas grandes com cor, depois contorne
-      com traço mais escuro.
-    - Coordenadas entre 0 e 600. Use todo o espaço.
-
-    Responda exclusivamente em JSON válido:
-
-    {{
-        "titulo": "Nome do desenho",
-        "motivo": "Por que você quis desenhar isso",
-        "elementos": [
-            {{
-                "forma": "elipse",
-                "centro": [300, 520],
-                "rx": 280,
-                "ry": 60,
-                "cor": "#2d5a27",
-                "preenchimento": "#4a8c3f",
-                "espessura": 3
-            }},
-            {{
-                "forma": "circulo",
-                "centro": [480, 110],
-                "raio": 45,
-                "cor": "#c77d00",
-                "preenchimento": "#f5b700",
-                "espessura": 3
-            }},
-            {{
-                "forma": "traco",
-                "pontos": [
-                    [100, 400],
-                    [130, 330],
-                    [160, 280],
-                    [200, 330],
-                    [230, 400]
-                ],
-                "cor": "#333333",
-                "espessura": 3
-            }}
-        ]
-    }}
+    Responda exclusivamente em JSON válido, neste formato:
+    {{"titulo":"Nome do desenho","motivo":"Por que você quis desenhar isso","elementos":[ ... ]}}
     """
 
     resposta = consultar_ia(

@@ -6,14 +6,13 @@ Teclas
   1 a 9   trocar de aba no painel                 Clique  abrir abas, links e desenhos
   ENTER   conversar com o Steve (aba Conversa)    Roda do mouse  rolar o painel
   F2      alternar o painel entre claro e escuro  (a escolha fica salva)
-  ESC     sair da conversa / abrir o menu (continuar, tema, minimizar, fechar o aplicativo)
+  ESC     sair da conversa / abrir o menu (continuar, tema, seu nome, minimizar, fechar o aplicativo)
 
 Para ver outro lugar, clique nos ícones embaixo do relógio (sala, cozinha e mercadinho): a bolinha verde
 marca onde o Steve está, e clicar nesse ícone volta a acompanhá-lo.
 
 A janela não tem barra de título nem botões: para sair, use o menu do ESC (ou Alt+F4).
 """
-import json
 import os
 import queue
 from datetime import datetime
@@ -23,29 +22,15 @@ import pygame
 from casa.engine.world import World, Steve, DATA_DIR
 from casa.engine.render import Assets, draw_scene, present
 from casa.engine import ui
-from steve import mercado
-from steve.config import ARQUIVO_PREFERENCIAS
+from steve import mercado, pessoa
+from steve.pessoa import ler_preferencias, salvar_preferencia
+from .boas_vindas import perguntar_nome
+from . import acervo
 from .corpo import Corpo
 from .mente import Mente
 from .menu import Menu
 from .painel import ABAS, Painel, LARGURA as LARGURA_PAINEL, aplicar_tema
 
-
-def ler_preferencias():
-    try:
-        return json.loads(ARQUIVO_PREFERENCIAS.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-
-
-def salvar_preferencia(chave, valor):
-    prefs = ler_preferencias()
-    prefs[chave] = valor
-    try:
-        ARQUIVO_PREFERENCIAS.parent.mkdir(parents=True, exist_ok=True)
-        ARQUIVO_PREFERENCIAS.write_text(json.dumps(prefs, ensure_ascii=False, indent=1), encoding="utf-8")
-    except OSError:
-        pass
 
 HORA_REAL = 1 / 3600      # o relógio da casa anda junto com o seu
 HORA_RAPIDA = 0.2         # um dia inteiro em 2 minutos
@@ -174,7 +159,10 @@ def main(demo=False, intervalo=20.0, tempo_rapido=False):
     proxima_leitura = 0.0
     onde = lambda: corpo.cena
     mente = Mente(cerebro, percepcao(mundos, onde), intervalo=intervalo)
-    mente.start()
+    # na primeira vez, a mente só acorda depois de saber o nome (o primeiro "oi" já sai certo)
+    pedir_nome = primeira_vez = not pessoa.ja_respondeu()
+    if not primeira_vez:
+        mente.start()
     debug = False
     perceber = percepcao(mundos, onde)
 
@@ -210,6 +198,9 @@ def main(demo=False, intervalo=20.0, tempo_rapido=False):
                     return
                 if acao == "tema":
                     alternar_tema()
+                elif acao == "nome":
+                    menu.fechar()
+                    pedir_nome = True
                 elif acao == "minimizar":
                     menu.fechar()
                     pygame.display.iconify()
@@ -345,4 +336,17 @@ def main(demo=False, intervalo=20.0, tempo_rapido=False):
         painel.desenhar(tela, largura_casa, corpo.descricao)
         if menu.aberto:
             menu.desenhar(tela)
+        if pedir_nome:                      # por cima da cena já desenhada
+            nome = perguntar_nome(tela, fontes, pessoa.nome(), primeira=primeira_vez)
+            if nome is False:
+                sair()
+                return
+            if nome is not None:
+                pessoa.definir_nome(nome)
+                acervo.invalidar()          # o nome aparece na aba Memórias
+            if primeira_vez:
+                mente.start()
+            pedir_nome = primeira_vez = False
+            painel._cursor_mao = None
+            relogio.tick()                  # o tempo parado na pergunta não conta
         pygame.display.flip()

@@ -7,6 +7,7 @@ import pygame
 
 from casa.engine import ui
 from casa.engine.ui import caixa, quebrar, tingir
+from steve import pessoa
 from . import acervo
 
 LARGURA = 460
@@ -53,7 +54,7 @@ AINDA_FAZENDO = {"dormir", "descansar", "ir_ao_mercado", "cozinhar"}
 
 def aplicar_tema(nome=None):
     global BORDA, BORDA_FORTE, CARTAO, CARTAO_2, HOVER, HOVER_2, CORES_ATIVIDADE, DESTAQUE, ERRO, OK
-    global FUNDO_A, FUNDO_B, SUAVE, TEXTO, TEXTO_2, APAGADO, SOBRE_COR, LINK, COR_LUCAS
+    global FUNDO_A, FUNDO_B, SUAVE, TEXTO, TEXTO_2, APAGADO, SOBRE_COR, LINK, COR_PESSOA
     global CORES_MEMORIA, CORES_NECESSIDADE, COR_ABA, COR_MUSICA, CORES_DISCO, COR_SONHO_TEXTO, COR_INTENCAO
     if nome:
         ui.definir_tema(nome)
@@ -61,7 +62,7 @@ def aplicar_tema(nome=None):
     HOVER, HOVER_2, FUNDO_A, FUNDO_B = ui.HOVER, ui.HOVER_2, ui.FUNDO_A, ui.FUNDO_B
     TEXTO, TEXTO_2, SUAVE, APAGADO, SOBRE_COR = ui.TEXTO, ui.TEXTO_2, ui.SUAVE, ui.APAGADO, ui.SOBRE_COR
     DESTAQUE, ERRO, OK, LINK = ui.DESTAQUE, ui.ERRO, ui.OK, ui.LINK
-    COR_LUCAS = LINK
+    COR_PESSOA = LINK
     CORES_ATIVIDADE = ui.CORES_ATIVIDADE
     extra = ui.CORES_EXTRA
     COR_SONHO_TEXTO, COR_INTENCAO = extra["sonho_texto"], extra["intencao"]
@@ -286,8 +287,8 @@ class Painel:
         self._area = pygame.Rect(0, 0, 0, 0)
         self._avatar = None
         self._miniaturas = {}
-        # conversa com o Lucas
-        self.conversa = []              # (autor, texto, hora)  autor: "lucas" | "steve" | "erro"
+        # conversa com a pessoa
+        self.conversa = []              # (autor, texto, hora)  autor: "pessoa" | "steve" | "erro"
         self.digitando = ""
         self.esperando_resposta = False
         self._caixa_texto = pygame.Rect(0, 0, 0, 0)
@@ -388,7 +389,7 @@ class Painel:
 
     def balao_atual(self):
         """O que aparece sobre a cabeça do Steve: (texto, destaque).
-        destaque=True: balão grande, ele está falando com o Lucas."""
+        destaque=True: balão grande, ele está falando com a pessoa."""
         agora = self._agora()
         if self.fala_destaque:
             if agora < self.fala_destaque[1]:
@@ -454,14 +455,14 @@ class Painel:
             return None
         self.digitando = ""
         self.fala_destaque = None                # ele já foi respondido
-        self.conversa.append(("lucas", msg, datetime.now().strftime("%H:%M")))
+        self.conversa.append(("pessoa", msg, datetime.now().strftime("%H:%M")))
         self.esperando_resposta = True
         self.rolagem["conversa"] = 10 ** 9
         return msg
 
     def conversa_recente(self, n=8):
         """As últimas falas, para o Steve lembrar do que acabaram de conversar."""
-        nomes = {"lucas": "Lucas", "steve": "Você (Steve)"}
+        nomes = {"pessoa": pessoa.nome() or "Visita", "steve": "Você (Steve)"}
         return "\n".join(f"{nomes[a]}: {t}" for a, t, _ in self.conversa[-n:] if a in nomes)
 
     def ir_para(self, aba):
@@ -907,12 +908,15 @@ class Painel:
                 yy += int(24 * u)
                 estado = "terminado" if l["concluido"] else "lendo" if l["lendo"] else "na estante"
                 cor = OK if l["concluido"] else cor_livro if l["lendo"] else SUAVE
-                barra = pygame.Rect(r.x + int(16 * u), yy + int(6 * u), r.w - int(130 * u), max(4, int(5 * u)))
+                rotulo = f"{l['etapas'][0]}/{l['etapas'][1]} etapas  ·  {estado}"
+                f_rot = f(11, "semi")
+                # a barra vai até onde começa o texto (medido), com um respiro entre os dois
+                larg_barra = r.w - int(32 * u) - f_rot.size(rotulo)[0] - int(12 * u)
+                barra = pygame.Rect(r.x + int(16 * u), yy + int(6 * u), max(int(20 * u), larg_barra), max(4, int(5 * u)))
                 pygame.draw.rect(tela, CARTAO_2, barra, border_radius=barra.h)
                 cheio = barra.copy(); cheio.w = max(barra.h, int(barra.w * l["progresso"]))
                 pygame.draw.rect(tela, cor, cheio, border_radius=barra.h)
-                ui.texto(tela, f(11, "semi"), f"{l['etapas'][0]}/{l['etapas'][1]} etapas  ·  {estado}", cor,
-                         (r.right - int(16 * u), barra.centery), "midright")
+                ui.texto(tela, f_rot, rotulo, cor, (r.right - int(16 * u), barra.centery), "midright")
                 yy += int(22 * u)
                 for ln in ext:
                     ui.texto(tela, f_r, ln, SUAVE, (r.x + int(16 * u), yy)); yy += f_r.get_linesize()
@@ -1358,7 +1362,7 @@ class Painel:
         lado = alt
         campo = pygame.Rect(r.x, r.y, r.w - lado - int(8 * u), alt)
         self._caixa_texto = campo
-        caixa(tela, campo, CARTAO_2, raio=int(12 * u), borda=COR_LUCAS if self.digitando else BORDA)
+        caixa(tela, campo, CARTAO_2, raio=int(12 * u), borda=COR_PESSOA if self.digitando else BORDA)
         livre = campo.w - int(28 * u)
         if self.digitando:
             txt = self.digitando
@@ -1375,9 +1379,9 @@ class Painel:
         botao = pygame.Rect(campo.right + int(8 * u), r.y, lado, alt)
         pode = bool(self.digitando.strip()) and not self.esperando_resposta
         em_cima = self._alvo(botao, lambda: setattr(self, "pedido_envio", True), clip=False) and pode
-        caixa(tela, botao, tingir(COR_LUCAS, 0.3) if em_cima else tingir(COR_LUCAS, 0.18) if pode else CARTAO_2, raio=int(12 * u),
-              borda=COR_LUCAS if pode else BORDA)
-        icone("enviar", tela, botao.center, int(18 * u), COR_LUCAS if pode else APAGADO)
+        caixa(tela, botao, tingir(COR_PESSOA, 0.3) if em_cima else tingir(COR_PESSOA, 0.18) if pode else CARTAO_2, raio=int(12 * u),
+              borda=COR_PESSOA if pode else BORDA)
+        icone("enviar", tela, botao.center, int(18 * u), COR_PESSOA if pode else APAGADO)
         return r.y
 
     def _aba_conversa(self, tela, x, y, larg):
@@ -1392,17 +1396,17 @@ class Painel:
             return y + int(8 * u)
         max_balao = int(larg * 0.82)
         for autor, texto, hora in self.conversa:
-            cor_borda = {"lucas": COR_LUCAS, "steve": CORES_ATIVIDADE["refletir"], "erro": ERRO}[autor]
-            fundo = tingir(COR_LUCAS, 0.1) if autor == "lucas" else CARTAO
+            cor_borda = {"pessoa": COR_PESSOA, "steve": CORES_ATIVIDADE["refletir"], "erro": ERRO}[autor]
+            fundo = tingir(COR_PESSOA, 0.1) if autor == "pessoa" else CARTAO
             linhas = quebrar(limpar(texto) or "—", fonte, max_balao - int(28 * u))
             w = max(fonte.size(l)[0] for l in linhas) + int(28 * u)
             w = max(w, int(90 * u))
             alt = int(30 * u) + lh * len(linhas) + int(10 * u)
-            bx = x + larg - w if autor == "lucas" else x
+            bx = x + larg - w if autor == "pessoa" else x
             r = pygame.Rect(bx, y, w, alt)
             if r.bottom > self._area.top and r.top < self._area.bottom:
                 caixa(tela, r, fundo, raio=int(12 * u), borda=tingir(cor_borda, 0.6))
-                nome = {"lucas": "Você", "steve": "Steve", "erro": "Erro"}[autor]
+                nome = {"pessoa": "Você", "steve": "Steve", "erro": "Erro"}[autor]
                 ui.texto(tela, f(11, "bold"), nome, cor_borda, (r.x + int(14 * u), r.y + int(8 * u)))
                 ui.texto(tela, f(11), hora, APAGADO, (r.right - int(12 * u), r.y + int(8 * u)), "topright")
                 yy = r.y + int(28 * u)
