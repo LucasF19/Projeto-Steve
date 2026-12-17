@@ -121,8 +121,6 @@ def executar_acao(acao):
 
 
 def procurar_livro(tema):
-    """Busca livros gratuitos sobre o tema, deixa o Steve escolher um e o coloca na estante.
-    Devolve {"texto", "fontes", "livro"}."""
     print(f"\nSteve está procurando um livro sobre: {tema}")
     ja_tem = {v["id"] for v in livros_online.catalogo().values()}
     termos_pt, termos_en = termos_para_livros(tema)
@@ -136,7 +134,7 @@ def procurar_livro(tema):
         if len(candidatos) >= 8:
             break
     sem_tema = not candidatos
-    if sem_tema:                                     # nada sobre o tema: clássicos em português
+    if sem_tema:
         candidatos = [l for l in livros_online.buscar("", so_portugues=True, limite=12) if l["id"] not in ja_tem]
     if not candidatos:
         return {"texto": f"Procurei livros sobre {tema}, mas não consegui encontrar nenhum agora.", "fontes": []}

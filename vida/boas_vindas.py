@@ -17,6 +17,7 @@ def perguntar_nome(tela, fontes, atual="", primeira=True):
     relogio = pygame.time.Clock()
     desistir = "" if primeira else None
     pygame.key.start_text_input()
+    pygame.key.set_repeat(400, 35)          # segurar o Backspace apaga o nome todo
 
     while True:
         botoes = _desenhar(tela, fundo, f, u, texto, primeira)

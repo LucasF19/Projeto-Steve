@@ -196,6 +196,11 @@ def main(demo=False, intervalo=20.0, tempo_rapido=False):
     while True:
         dt = min(relogio.tick(60) / 1000.0, 0.1)
 
+        # segurar uma tecla repete (Backspace apaga tudo), mas só na conversa: fora dela as teclas são atalhos
+        repetir = painel.aba == "conversa" and not menu.aberto
+        if pygame.key.get_repeat() != ((400, 35) if repetir else (0, 0)):
+            pygame.key.set_repeat(*((400, 35) if repetir else (0, 0)))
+
         for ev in pygame.event.get():
             if ev.type == pygame.QUIT:                      # Alt+F4 continua funcionando
                 sair()
@@ -230,15 +235,8 @@ def main(demo=False, intervalo=20.0, tempo_rapido=False):
             elif conversando and ev.type == pygame.TEXTINPUT:
                 painel.digitar(ev.text)
             elif conversando and ev.type == pygame.KEYDOWN:
-                if ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                if painel.tecla_conversa(ev) == "enviar":     # setas, Ctrl+A/C/X/V, Ctrl+Backspace...
                     enviar_mensagem()
-                elif ev.key == pygame.K_BACKSPACE:
-                    painel.apagar()
-                elif ev.key == pygame.K_v and ev.mod & pygame.KMOD_CTRL:
-                    try:
-                        painel.digitar(pygame.scrap.get_text() or "")
-                    except (pygame.error, AttributeError):
-                        pass
             elif ev.type == pygame.KEYDOWN and ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                 painel.ir_para("conversa")
             elif ev.type == pygame.KEYDOWN:
@@ -259,6 +257,12 @@ def main(demo=False, intervalo=20.0, tempo_rapido=False):
                     pular_texto = painel.aba == "conversa"
             elif ev.type == pygame.MOUSEWHEEL:
                 painel.rolar(ev.y)
+            elif ev.type == pygame.MOUSEMOTION and ev.buttons[0]:
+                painel.arrastar(ev.pos)                     # selecionando texto na caixa
+            elif ev.type == pygame.MOUSEBUTTONUP and ev.button == 1:
+                painel.soltar_mouse()
+            elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 3:
+                painel.clicar_direito(ev.pos)               # botão direito numa mensagem: copia
             elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
                 painel.clicar(ev.pos)
                 if painel.pedido_envio:
