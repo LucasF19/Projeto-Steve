@@ -144,6 +144,13 @@ def icone(nome, sup, centro, tam, cor):
     elif nome == "enviar":                                  # aviãozinho de papel
         pygame.draw.polygon(sup, cor, [(cx - r * .8, cy - r * .7), (cx + r * .85, cy), (cx - r * .8, cy + r * .7),
                                        (cx - r * .45, cy)], lw)
+    elif nome == "copiar":                                  # duas folhas, uma sobre a outra
+        q = r * .62
+        pygame.draw.rect(sup, cor, (cx - r * .8, cy - r * .8, q * 2, q * 2), lw, border_radius=max(1, int(r * .2)))
+        pygame.draw.rect(sup, cor, (cx - r * .8 + r * .42, cy - r * .8 + r * .42, q * 2, q * 2), lw,
+                         border_radius=max(1, int(r * .2)))
+    elif nome == "ok":                                      # tique
+        pygame.draw.lines(sup, cor, False, [(cx - r * .7, cy), (cx - r * .2, cy + r * .5), (cx + r * .75, cy - r * .55)], lw)
     elif nome == "voltar":
         pygame.draw.line(sup, cor, (cx - r * .7, cy), (cx + r * .7, cy), lw)
         pygame.draw.lines(sup, cor, False, [(cx - r * .1, cy - r * .6), (cx - r * .7, cy), (cx - r * .1, cy + r * .6)], lw)
@@ -228,6 +235,34 @@ def quebrar_max(txt, fonte, larg, max_linhas):
     return linhas[:max_linhas - 1] + [ultima.rstrip(" ,.;:—") + "…"]
 
 
+def linhas_edicao(txt, fonte, larg):
+    """Quebra o texto da caixa em linhas [(ini, fim)] guardando a posição de cada letra
+    (para o cursor e a seleção saberem onde estão). Quebra nos espaços e nas quebras de linha."""
+    linhas, ini = [], 0
+    while True:
+        nl = txt.find("\n", ini)
+        fim_par = len(txt) if nl < 0 else nl
+        a = ini
+        while fonte.size(txt[a:fim_par])[0] > larg:
+            lo, hi = a + 1, fim_par                     # o maior pedaço que cabe
+            while lo < hi:
+                meio = (lo + hi + 1) // 2
+                if fonte.size(txt[a:meio])[0] <= larg:
+                    lo = meio
+                else:
+                    hi = meio - 1
+            corte = lo
+            espaco = txt.rfind(" ", a, corte)
+            if espaco > a:
+                corte = espaco + 1
+            linhas.append((a, corte))
+            a = corte
+        linhas.append((a, fim_par))
+        if nl < 0:
+            return linhas
+        ini = nl + 1
+
+
 # cor de cada filtro da aba Memórias
 def cor_grupo(chave):
     return {"diario": CORES_MEMORIA["diario"], "ideias": CORES_ATIVIDADE["refletir"],
@@ -238,6 +273,8 @@ def cor_grupo(chave):
 PAGINA_MEMORIAS = 20           # memórias mostradas por vez (o resto vem no "Carregar mais")
 VELOCIDADE_PENSAMENTO = 45     # letras por segundo: o pensamento "sendo escrito"
 VELOCIDADE_RESULTADO = 110
+LIMITE_MENSAGEM = 1000        # letras que cabem numa mensagem para o Steve
+LINHAS_CAIXA = 5               # a caixa de texto cresce até essas linhas (depois rola)
 DURACAO_FALA = 12              # segundos que o balão grande fica na casa quando ele puxa assunto
 
 
@@ -290,6 +327,20 @@ class Painel:
         # conversa com a pessoa
         self.conversa = []              # (autor, texto, hora)  autor: "pessoa" | "steve" | "erro"
         self.digitando = ""
+        self.cursor = 0                 # posição do cursor no texto digitado
+        self.ancora = None              # início da seleção (None = nada selecionado)
+        self._arrastando = False        # selecionando com o mouse
+        self._linhas_caixa = []         # [(ini, fim, y)] linhas visíveis da caixa (para o clique)
+        self._topo_caixa = 0            # primeira linha visível quando o texto passa do limite
+        self._t_tecla = 0.0             # última tecla (o cursor fica aceso enquanto digita)
+        self._baloes = []               # [(rect, texto, índice)] mensagens visíveis (para copiar)
+        self._linhas_texto = [(0, 0)]   # [(ini, fim)] o texto digitado quebrado em linhas
+        self._fonte_caixa = self.f(14)
+        self._copiado = None            # (índice da mensagem ou "caixa", até quando) aviso "Copiado"
+        self.sel_msg = None             # trecho selecionado numa mensagem: [índice, (linha, letra), (linha, letra)]
+        self._linhas_msg = {}           # índice -> (x, y, altura da linha, linhas) das mensagens visíveis
+        self._selecionando_msg = False  # arrastando o mouse sobre uma mensagem
+        self._ultimo_clique = (0.0, None)   # (quando, índice): clique duplo seleciona a palavra
         self.esperando_resposta = False
         self._caixa_texto = pygame.Rect(0, 0, 0, 0)
         self.pedido_envio = False       # o botão de enviar foi clicado
@@ -312,7 +363,9 @@ class Painel:
             else:
                 self.esperando_resposta = False
             self.conversa.append(("erro" if ev.get("erro") else "steve", ev["texto"], datetime.now().strftime("%H:%M")))
-            self.conversa = self.conversa[-60:]
+            if len(self.conversa) > 60:
+                self.conversa = self.conversa[-60:]
+                self.sel_msg = None
             self.rolagem["conversa"] = 10 ** 9              # desce até a última mensagem
             if not ev.get("erro"):
                 curta = limpar(ev["texto"]).strip()
@@ -441,12 +494,274 @@ class Painel:
         self.rolagem[k] = max(0, min(maximo, self.rolagem.get(k, 0) - dy * int(48 * self.u)))
 
     # ---- conversa
-    def digitar(self, txt):
-        if len(self.digitando) < 500:
-            self.digitando += txt
+    def _selecao(self):
+        """(início, fim) do trecho selecionado, ou None."""
+        if self.ancora is None or self.ancora == self.cursor:
+            return None
+        return min(self.ancora, self.cursor), max(self.ancora, self.cursor)
 
-    def apagar(self):
-        self.digitando = self.digitando[:-1]
+    def _trocar(self, ini, fim, txt=""):
+        """Põe txt no lugar de digitando[ini:fim] e deixa o cursor logo depois."""
+        txt = txt.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
+        txt = txt[:max(0, LIMITE_MENSAGEM - (len(self.digitando) - (fim - ini)))]
+        self.digitando = self.digitando[:ini] + txt + self.digitando[fim:]
+        self.cursor = ini + len(txt)
+        self.ancora = None
+        self._t_tecla = self._t
+
+    def digitar(self, txt):
+        sel = self._selecao() or (self.cursor, self.cursor)
+        self._trocar(*sel, txt)
+
+    def _palavra(self, i, passo):
+        """Onde fica o começo (passo -1) ou o fim (passo 1) da palavra a partir de i (Ctrl+setas)."""
+        t, n = self.digitando, len(self.digitando)
+        if passo < 0:
+            while i > 0 and t[i - 1].isspace():
+                i -= 1
+            while i > 0 and not t[i - 1].isspace():
+                i -= 1
+        else:
+            while i < n and t[i].isspace():
+                i += 1
+            while i < n and not t[i].isspace():
+                i += 1
+        return i
+
+    def apagar(self, palavra=False, para_frente=False):
+        """Backspace / Delete. Com Ctrl apaga a palavra inteira; com seleção, apaga a seleção."""
+        sel = self._selecao()
+        if sel:
+            self._trocar(*sel)
+        elif para_frente:
+            fim = self._palavra(self.cursor, 1) if palavra else min(len(self.digitando), self.cursor + 1)
+            self._trocar(self.cursor, fim)
+        else:
+            ini = self._palavra(self.cursor, -1) if palavra else max(0, self.cursor - 1)
+            self._trocar(ini, self.cursor)
+
+    def _mover(self, para, selecionar):
+        if selecionar:
+            if self.ancora is None:
+                self.ancora = self.cursor
+        else:
+            self.ancora = None
+        self.cursor = max(0, min(len(self.digitando), para))
+        self._t_tecla = self._t
+
+    def _linha_do(self, i):
+        """Índice da linha (em _linhas_edicao) onde fica a posição i do texto."""
+        k = 0
+        for n, (ini, _fim) in enumerate(self._linhas_texto):
+            if ini <= i:
+                k = n
+        return k
+
+    def _subir_descer(self, passo, selecionar):
+        linhas = self._linhas_texto
+        k = self._linha_do(self.cursor)
+        if not 0 <= k + passo < len(linhas):
+            self._mover(0 if passo < 0 else len(self.digitando), selecionar)
+            return
+        ini, _ = linhas[k]
+        x = self._fonte_caixa.size(self.digitando[ini:self.cursor])[0]
+        self._mover(self._indice_no_x(k + passo, x), selecionar)
+
+    def _indice_no_x(self, k, x):
+        """A posição do texto na linha k mais perto do x (em px, a partir do começo da linha)."""
+        ini, fim = self._linhas_texto[k]
+        melhor, dist = ini, abs(x)
+        for i in range(ini + 1, fim + 1):
+            d = abs(self._fonte_caixa.size(self.digitando[ini:i])[0] - x)
+            if d < dist:
+                melhor, dist = i, d
+        if fim > ini and self.digitando[fim - 1] == " " and k + 1 < len(self._linhas_texto) and melhor == fim:
+            melhor = fim - 1                     # no fim de uma linha quebrada, fica antes do espaço
+        return melhor
+
+    def copiar(self, txt, onde="caixa"):
+        """Manda o texto para a área de transferência (Ctrl+V em qualquer lugar)."""
+        if not txt:
+            return False
+        try:
+            pygame.scrap.put_text(txt)
+        except (pygame.error, AttributeError):
+            return False
+        self._copiado = (onde, self._agora() + 1.6)
+        return True
+
+    def tecla_conversa(self, ev):
+        """Teclas da caixa de texto. Devolve "enviar" quando a pessoa aperta Enter."""
+        ctrl = ev.mod & pygame.KMOD_CTRL
+        shift = ev.mod & pygame.KMOD_SHIFT
+        k = ev.key
+        if k in (pygame.K_RETURN, pygame.K_KP_ENTER):
+            if shift:
+                self.digitar("\n")
+                return None
+            return "enviar"
+        if k == pygame.K_BACKSPACE:
+            self.apagar(palavra=bool(ctrl))
+        elif k == pygame.K_DELETE:
+            self.apagar(palavra=bool(ctrl), para_frente=True)
+        elif k == pygame.K_LEFT:
+            sel = self._selecao()
+            if sel and not shift:
+                self._mover(sel[0], False)
+            else:
+                self._mover(self._palavra(self.cursor, -1) if ctrl else self.cursor - 1, shift)
+        elif k == pygame.K_RIGHT:
+            sel = self._selecao()
+            if sel and not shift:
+                self._mover(sel[1], False)
+            else:
+                self._mover(self._palavra(self.cursor, 1) if ctrl else self.cursor + 1, shift)
+        elif k in (pygame.K_UP, pygame.K_DOWN):
+            self._subir_descer(-1 if k == pygame.K_UP else 1, shift)
+        elif k == pygame.K_HOME:
+            self._mover(0 if ctrl else self._linhas_texto[self._linha_do(self.cursor)][0], shift)
+        elif k == pygame.K_END:
+            self._mover(len(self.digitando) if ctrl else self._linhas_texto[self._linha_do(self.cursor)][1], shift)
+        elif ctrl and k == pygame.K_a:
+            self.ancora, self.cursor = 0, len(self.digitando)
+        elif ctrl and k == pygame.K_c and self._texto_sel_msg():
+            self.copiar(self._texto_sel_msg(), self.sel_msg[0])
+        elif ctrl and k in (pygame.K_c, pygame.K_x):
+            sel = self._selecao()
+            if sel:
+                self.copiar(self.digitando[sel[0]:sel[1]])
+                if k == pygame.K_x:
+                    self._trocar(*sel)
+            elif k == pygame.K_c:                 # nada selecionado: copia a última fala do Steve
+                for n in range(len(self.conversa) - 1, -1, -1):
+                    autor, texto, _ = self.conversa[n]
+                    if autor == "steve":
+                        self.copiar(limpar(texto).strip(), n)
+                        break
+        elif ctrl and k == pygame.K_v:
+            try:
+                colado = pygame.scrap.get_text() or ""
+            except (pygame.error, AttributeError):
+                colado = ""
+            if colado:
+                self.digitar(colado)
+        return None
+
+    def soltar_mouse(self):
+        self._arrastando = False
+        self._selecionando_msg = False
+        if self.sel_msg and self.sel_msg[1] == self.sel_msg[2]:     # só clicou: não ficou nada marcado
+            self.sel_msg = None
+
+    def arrastar(self, pos):
+        """Mouse segurado: estende a seleção da caixa de texto ou da mensagem."""
+        if self._arrastando:
+            self._mover(self._indice_no_ponto(pos), True)
+        elif self._selecionando_msg and self.sel_msg:
+            ponto = self._ponto_na_msg(self.sel_msg[0], pos, preso=True)
+            if ponto:
+                self.sel_msg[2] = ponto
+
+    # ---- seleção de texto nas mensagens
+    def _msg_no_ponto(self, pos):
+        """Índice da mensagem cujo texto está debaixo do mouse (ou None)."""
+        if not self._area.collidepoint(pos):
+            return None
+        for n, (x0, y0, lh, linhas) in self._linhas_msg.items():
+            larg = max(self._fonte_caixa.size(l)[0] for l in linhas)
+            if pygame.Rect(x0 - 4, y0, larg + 8, lh * len(linhas)).collidepoint(pos):
+                return n
+        return None
+
+    def _ponto_na_msg(self, n, pos, preso=False):
+        """(linha, letra) da mensagem n mais perto do mouse. preso: fora do texto, gruda na beira."""
+        if n not in self._linhas_msg:
+            return None
+        x0, y0, lh, linhas = self._linhas_msg[n]
+        mx, my = pos
+        if my < y0:
+            return (0, 0) if preso else None
+        li = (my - y0) // lh
+        if li >= len(linhas):
+            return (len(linhas) - 1, len(linhas[-1])) if preso else None
+        ln = linhas[li]
+        melhor, dist = 0, abs(mx - x0)
+        for i in range(1, len(ln) + 1):
+            d = abs(x0 + self._fonte_caixa.size(ln[:i])[0] - mx)
+            if d < dist:
+                melhor, dist = i, d
+        return (li, melhor)
+
+    def _ordem_sel_msg(self):
+        """((linha, letra) do começo, (linha, letra) do fim) do trecho marcado, ou None."""
+        if not self.sel_msg or self.sel_msg[0] not in self._linhas_msg:
+            return None
+        a, b = sorted((self.sel_msg[1], self.sel_msg[2]))
+        return (a, b) if a != b else None
+
+    def _texto_sel_msg(self):
+        """O trecho marcado numa mensagem, como texto."""
+        ordem = self._ordem_sel_msg()
+        if not ordem:
+            return ""
+        (la, ca), (lb, cb) = ordem
+        linhas = self._linhas_msg[self.sel_msg[0]][3]
+        partes = []
+        for li in range(la, lb + 1):
+            ln = linhas[li]
+            partes.append(ln[ca if li == la else 0: cb if li == lb else len(ln)])
+        return " ".join(p for p in partes if p).strip()
+
+    def _clicar_msg(self, pos):
+        """Clique numa mensagem (fora dos botões): começa a marcar; clique duplo marca a palavra."""
+        n = self._msg_no_ponto(pos)
+        if n is None:
+            self.sel_msg = None
+            return False
+        ponto = self._ponto_na_msg(n, pos)
+        agora = self._agora()
+        if agora - self._ultimo_clique[0] < 0.4 and self._ultimo_clique[1] == n:
+            ln = self._linhas_msg[n][3][ponto[0]]
+            a = b = ponto[1]
+            while a > 0 and not ln[a - 1].isspace():
+                a -= 1
+            while b < len(ln) and not ln[b].isspace():
+                b += 1
+            while b > a and ln[b - 1] in ".,;:!?…)\"'":       # sem a pontuação grudada
+                b -= 1
+            self.sel_msg = [n, (ponto[0], a), (ponto[0], b)]
+            self._ultimo_clique = (0.0, None)
+            return True
+        self._ultimo_clique = (agora, n)
+        self.sel_msg = [n, ponto, ponto]
+        self._selecionando_msg = True
+        return True
+
+    def _indice_no_ponto(self, pos):
+        if not self._linhas_caixa:
+            return len(self.digitando)
+        mx, my = pos
+        k = self._linhas_caixa[-1][2] if my >= self._linhas_caixa[-1][3] else self._linhas_caixa[0][2]
+        for _x, y0, n, y1 in self._linhas_caixa:
+            if y0 <= my < y1:
+                k = n
+        return self._indice_no_x(k, mx - self._linhas_caixa[0][0])
+
+    def _clicar_caixa(self):
+        self.sel_msg = None
+        self._mover(self._indice_no_ponto(self._mouse), bool(pygame.key.get_mods() & pygame.KMOD_SHIFT))
+        if self.ancora is None:
+            self.ancora = self.cursor
+        self._arrastando = True
+
+    def clicar_direito(self, pos):
+        """Botão direito numa mensagem: copia o texto dela."""
+        for r, txt, n in self._baloes:
+            if r.collidepoint(pos):
+                trecho = self._texto_sel_msg() if self.sel_msg and self.sel_msg[0] == n else ""
+                self.copiar(trecho or txt, n)
+                return True
+        return False
 
     def enviar(self):
         """Tira a mensagem da caixa de texto. Devolve o texto (ou None se não há o que enviar)."""
@@ -454,6 +769,7 @@ class Painel:
         if not msg or self.esperando_resposta:
             return None
         self.digitando = ""
+        self.cursor, self.ancora = 0, None
         self.fala_destaque = None                # ele já foi respondido
         self.conversa.append(("pessoa", msg, datetime.now().strftime("%H:%M")))
         self.esperando_resposta = True
@@ -481,6 +797,8 @@ class Painel:
             if rect.collidepoint(pos):
                 acao()
                 return True
+        if self.aba == "conversa":
+            return self._clicar_msg(pos)
         return False
 
     def _alvo(self, rect, acao, clip=True):
@@ -536,10 +854,15 @@ class Painel:
             self._esmaecer(tela, self._area.bottom, False)
 
         mao = any(r.collidepoint(self._mouse) for r, _ in self.alvos)
+        if self.aba == "conversa" and (self._caixa_texto.collidepoint(self._mouse) or self._arrastando
+                                       or self._selecionando_msg
+                                       or (not mao and self._msg_no_ponto(self._mouse) is not None)):
+            mao = "texto"                                  # cursor em I em cima da caixa de texto
         if mao != self._cursor_mao:
             self._cursor_mao = mao
             try:
-                pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_HAND if mao else pygame.SYSTEM_CURSOR_ARROW)
+                pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_IBEAM if mao == "texto" else
+                                        pygame.SYSTEM_CURSOR_HAND if mao else pygame.SYSTEM_CURSOR_ARROW)
             except pygame.error:
                 pass
 
@@ -681,7 +1004,7 @@ class Painel:
         u = self.u
         fk, ft = self.f(11, "bold"), self.f(12)
         if self.aba == "conversa":
-            itens = [("Enter", "enviar"), ("Esc", "sair da conversa")]
+            itens = [("Enter", "enviar"), ("Shift+Enter", "nova linha"), ("Esc", "sair")]
         else:
             itens = [("Espaço", "decidir"), ("Enter", "conversar"), ("T", "tempo"), ("1-9", "abas"),
                      ("Esc", "menu")]
@@ -1363,29 +1686,76 @@ class Painel:
 
     # ---- conversa
     def _entrada(self, tela, x, base, larg):
-        """Caixa de texto fixa no rodapé da aba Conversa. Devolve o topo dela."""
+        """Caixa de texto fixa no rodapé da aba Conversa (cresce até LINHAS_CAIXA linhas). Devolve o topo dela."""
         u, f = self.u, self.f
-        fonte = f(14)
-        alt = int(46 * u)
+        fonte = self._fonte_caixa = f(14)
+        lh = fonte.get_linesize()
+        pad_x, pad_y = int(14 * u), int(12 * u)
+        lado = int(46 * u)                                       # botão de enviar
+        campo_w = larg - lado - int(8 * u)
+        livre = campo_w - pad_x * 2 - int(4 * u)
+        self._linhas_texto = linhas = linhas_edicao(self.digitando, fonte, livre)
+        visiveis = min(len(linhas), LINHAS_CAIXA)
+        alt = max(lado, visiveis * lh + pad_y * 2)
         r = pygame.Rect(x, base - alt, larg, alt)
-        lado = alt
-        campo = pygame.Rect(r.x, r.y, r.w - lado - int(8 * u), alt)
+        campo = pygame.Rect(r.x, r.y, campo_w, alt)
         self._caixa_texto = campo
-        caixa(tela, campo, CARTAO_2, raio=int(12 * u), borda=COR_PESSOA if self.digitando else BORDA)
-        livre = campo.w - int(28 * u)
-        if self.digitando:
-            txt = self.digitando
-            while txt and fonte.size(txt)[0] > livre:            # mostra o fim do texto
-                txt = txt[1:]
-            s = fonte.render(txt, True, TEXTO)
-        else:
-            s = fonte.render("Escreva para o Steve...", True, APAGADO)
-        tela.blit(s, (campo.x + int(14 * u), campo.centery - s.get_height() // 2))
-        if int(self._t * 2) % 2 == 0:                            # cursor piscando
-            cx = campo.x + int(14 * u) + (s.get_width() if self.digitando else 0) + int(1 * u)
-            pygame.draw.line(tela, TEXTO, (cx, campo.centery - int(9 * u)), (cx, campo.centery + int(9 * u)),
-                             max(1, int(2 * u)))
-        botao = pygame.Rect(campo.right + int(8 * u), r.y, lado, alt)
+
+        # a linha do cursor sempre aparece
+        k_cursor = self._linha_do(self.cursor)
+        self._topo_caixa = max(0, min(self._topo_caixa, len(linhas) - visiveis))
+        if k_cursor < self._topo_caixa:
+            self._topo_caixa = k_cursor
+        elif k_cursor >= self._topo_caixa + visiveis:
+            self._topo_caixa = k_cursor - visiveis + 1
+
+        em_cima_campo = self._alvo(campo, self._clicar_caixa, clip=False)
+        ativo = bool(self.digitando) or em_cima_campo
+        caixa(tela, campo, CARTAO_2, raio=int(12 * u), borda=COR_PESSOA if ativo else BORDA)
+        tx = campo.x + pad_x
+        ty = campo.y + (alt - visiveis * lh) // 2
+        sel = self._selecao()
+        cor_sel = tingir(COR_PESSOA, 0.35)
+        self._linhas_caixa = []
+        tela.set_clip(campo.inflate(-int(4 * u), -int(4 * u)))
+        if not self.digitando:
+            ui.texto(tela, fonte, "Escreva para o Steve...", APAGADO, (tx, ty))
+        for n in range(self._topo_caixa, self._topo_caixa + visiveis):
+            ini, fim = linhas[n]
+            y = ty + (n - self._topo_caixa) * lh
+            self._linhas_caixa.append((tx, y, n, y + lh))
+            if sel and sel[0] < max(fim, ini + 1) and sel[1] > ini:   # pedaço selecionado desta linha
+                a, b = max(sel[0], ini), min(sel[1], fim)
+                xa = tx + fonte.size(self.digitando[ini:a])[0]
+                xb = tx + fonte.size(self.digitando[ini:b])[0]
+                if sel[1] > fim and n + 1 < len(linhas):          # a seleção continua na linha de baixo
+                    xb += int(5 * u)
+                if xb > xa:
+                    pygame.draw.rect(tela, cor_sel, (xa, y, xb - xa, lh))
+            if fim > ini:
+                ui.texto(tela, fonte, self.digitando[ini:fim], TEXTO, (tx, y))
+        # cursor: aceso enquanto digita, depois pisca
+        if (self._t - self._t_tecla < 0.6 or int(self._t * 2) % 2 == 0) and not sel:
+            ini, _ = linhas[k_cursor]
+            cx = tx + fonte.size(self.digitando[ini:self.cursor])[0]
+            cy = ty + (k_cursor - self._topo_caixa) * lh
+            pygame.draw.line(tela, TEXTO, (cx, cy + int(2 * u)), (cx, cy + lh - int(2 * u)), max(1, int(2 * u)))
+        tela.set_clip(None)
+        if len(linhas) > visiveis:                               # trilho da rolagem da caixa
+            th = campo.h - int(16 * u)
+            bh = max(int(10 * u), th * visiveis // len(linhas))
+            by = campo.y + int(8 * u) + (th - bh) * self._topo_caixa // max(1, len(linhas) - visiveis)
+            pygame.draw.rect(tela, BORDA, (campo.right - int(7 * u), by, max(2, int(3 * u)), bh),
+                             border_radius=int(2 * u))
+        if len(self.digitando) > LIMITE_MENSAGEM * 0.8:            # perto do limite: mostra quanto falta
+            ui.texto(tela, f(10), f"{len(self.digitando)}/{LIMITE_MENSAGEM}",
+                     ERRO if len(self.digitando) >= LIMITE_MENSAGEM else APAGADO,
+                     (campo.right - int(12 * u), campo.y - int(4 * u)), "bottomright")
+        elif self._copiado and self._copiado[0] == "caixa" and self._agora() < self._copiado[1]:
+            ui.texto(tela, f(11, "bold"), "Copiado", COR_PESSOA, (campo.right - int(12 * u), campo.y - int(4 * u)),
+                     "bottomright")
+
+        botao = pygame.Rect(campo.right + int(8 * u), r.bottom - lado, lado, lado)
         pode = bool(self.digitando.strip()) and not self.esperando_resposta
         em_cima = self._alvo(botao, lambda: setattr(self, "pedido_envio", True), clip=False) and pode
         caixa(tela, botao, tingir(COR_PESSOA, 0.3) if em_cima else tingir(COR_PESSOA, 0.18) if pode else CARTAO_2, raio=int(12 * u),
@@ -1404,12 +1774,20 @@ class Painel:
                                  "e a conversa fica guardada na memória dele.", f(13), SUAVE)
             return y + int(8 * u)
         max_balao = int(larg * 0.82)
-        for autor, texto, hora in self.conversa:
+        self._baloes = []
+        self._linhas_msg = {}
+        ordem = None
+        if self.sel_msg:
+            a, b = sorted((self.sel_msg[1], self.sel_msg[2]))
+            ordem = (a, b) if a != b else None
+        cor_sel = tingir(COR_PESSOA, 0.35)
+        copiado = self._copiado if self._copiado and self._agora() < self._copiado[1] else None
+        for n, (autor, texto, hora) in enumerate(self.conversa):
             cor_borda = {"pessoa": COR_PESSOA, "steve": CORES_ATIVIDADE["refletir"], "erro": ERRO}[autor]
             fundo = tingir(COR_PESSOA, 0.1) if autor == "pessoa" else CARTAO
             linhas = quebrar(limpar(texto) or "—", fonte, max_balao - int(28 * u))
             w = max(fonte.size(l)[0] for l in linhas) + int(28 * u)
-            w = max(w, int(90 * u))
+            w = max(w, int(150 * u))
             alt = int(30 * u) + lh * len(linhas) + int(10 * u)
             bx = x + larg - w if autor == "pessoa" else x
             r = pygame.Rect(bx, y, w, alt)
@@ -1417,10 +1795,47 @@ class Painel:
                 caixa(tela, r, fundo, raio=int(12 * u), borda=tingir(cor_borda, 0.6))
                 nome = {"pessoa": "Você", "steve": "Steve", "erro": "Erro"}[autor]
                 ui.texto(tela, f(11, "bold"), nome, cor_borda, (r.x + int(14 * u), r.y + int(8 * u)))
-                ui.texto(tela, f(11), hora, APAGADO, (r.right - int(12 * u), r.y + int(8 * u)), "topright")
+                # passar o mouse mostra o botão de copiar no lugar da hora (botão direito também copia)
+                limpo = limpar(texto).strip()
+                visivel = r.clip(self._area)
+                self._baloes.append((visivel, limpo, n))
+                if copiado and copiado[0] == n:
+                    s = ui.texto(tela, f(11, "bold"), "Copiado", cor_borda, (r.right - int(12 * u), r.y + int(8 * u)),
+                                 "topright")
+                    icone("ok", tela, (s.x - int(9 * u), s.centery), int(11 * u), cor_borda)
+                elif visivel.collidepoint(self._mouse) or (ordem and self.sel_msg[0] == n):
+                    trecho = bool(ordem and self.sel_msg[0] == n)        # com trecho marcado, copia só ele
+                    rotulo = "Copiar trecho" if trecho else "Copiar"
+                    fb = f(11, "bold")
+                    b = pygame.Rect(0, 0, fb.size(rotulo)[0] + int(32 * u), int(20 * u))
+                    b.topright = (r.right - int(6 * u), r.y + int(4 * u))
+                    if trecho:
+                        acao = lambda i=n: self.copiar(self._texto_sel_msg(), i)
+                    else:
+                        acao = lambda t=limpo, i=n: self.copiar(t, i)
+                    em_cima = self._alvo(b, acao)
+                    if em_cima:
+                        caixa(tela, b, tingir(cor_borda, 0.18), raio=int(6 * u))
+                    cor_b = cor_borda if em_cima or trecho else SUAVE
+                    icone("copiar", tela, (b.x + int(13 * u), b.centery), int(12 * u), cor_b)
+                    ui.texto(tela, fb, rotulo, cor_b, (b.x + int(23 * u), b.centery), "midleft")
+                else:
+                    ui.texto(tela, f(11), hora, APAGADO, (r.right - int(12 * u), r.y + int(8 * u)), "topright")
                 yy = r.y + int(28 * u)
+                tx = r.x + int(14 * u)
+                self._linhas_msg[n] = (tx, yy, lh, linhas)
+                if ordem and self.sel_msg[0] == n:                   # o trecho marcado com o mouse
+                    (la, ca), (lb, cb) = ordem
+                    for li in range(la, min(lb, len(linhas) - 1) + 1):
+                        ln = linhas[li]
+                        a = ca if li == la else 0
+                        bb = cb if li == lb else len(ln)
+                        xa = tx + fonte.size(ln[:a])[0]
+                        xb = tx + fonte.size(ln[:bb])[0] + (int(5 * u) if li < lb else 0)
+                        if xb > xa:
+                            pygame.draw.rect(tela, cor_sel, (xa, yy + li * lh, xb - xa, lh))
                 for ln in linhas:
-                    ui.texto(tela, fonte, ln, TEXTO, (r.x + int(14 * u), yy)); yy += lh
+                    ui.texto(tela, fonte, ln, TEXTO, (tx, yy)); yy += lh
             y = r.bottom + int(10 * u)
         if self.esperando_resposta:
             pontos = "." * (1 + int(self._t * 2.5) % 3)
