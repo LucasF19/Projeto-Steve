@@ -17,7 +17,9 @@ prato à mesa, ele senta, come e lava a louça. As compras do mercado vão para 
 import heapq
 import math
 import random
+import time
 
+from . import acontecimentos as _acontecimentos
 from steve import mercado as _mercado      # catálogo: em que móvel fica cada produto
 
 GRADE = 4  # px por célula do mapa de caminhada
@@ -73,7 +75,7 @@ def _janela_aleatoria():
 # Pequenos hábitos quando não há atividade: (descrição, condição, passos).
 # Condição e passos recebem o Corpo (c.w é o cenário onde ele está).
 HABITOS = [
-    ("Regando a planta", lambda c: True,
+    ("Regando a planta", lambda c: c.historia is None or c.historia.com_sede(),
      lambda c: [("ir_obj", "plant_corner"), ("agir", "plant_corner", "water")]),
     ("Alimentando os peixes", lambda c: True,
      lambda c: [("ir_obj", "aquarium"), ("agir", "aquarium", "feed"), ("pausa", 2.0)]),
@@ -89,6 +91,17 @@ HABITOS = [
      lambda c: (lambda j: [("ir_obj", j), ("agir", j, "look_outside"), ("pausa", 2.5)])(_janela_aleatoria())),
     ("Preparando uma tela nova", lambda c: c.w.objects["easel"].state == "painted",
      lambda c: [("ir_obj", "easel"), ("agir", "easel", "clean")]),
+    ("Dançando ao som do disco", lambda c: c.humor >= 25 and c.w.objects["record_player"].state == "on",
+     lambda c: [("ir", (128, 150)), ("animar", "dance", 6.0)]),
+    ("Bocejando", lambda c: c.w.hour >= 22 or c.w.hour < 5,
+     lambda c: [("animar", "yawn", 1.6)]),
+    # sábado é dia de dar uma arrumada (vida/acontecimentos.py)
+    ("Tirando o pó da estante", lambda c: _acontecimentos.e_sabado(),
+     lambda c: [("ir_obj", "bookshelf"), ("gesto", "up"), ("pausa", 1.5), ("gesto", "up"), ("pausa", 1.0)]),
+    ("Arrumando a escrivaninha", lambda c: _acontecimentos.e_sabado(),
+     lambda c: [("ir_obj", "desk_cup"), ("gesto", "up"), ("pausa", 1.5), ("gesto", "up")]),
+    ("Afofando a almofada da poltrona", lambda c: _acontecimentos.e_sabado(),
+     lambda c: [("ir_obj", "armchair"), ("gesto", "up"), ("pausa", 1.0)]),
     ("Fazendo um lanchinho", lambda c: "cozinha" in c.mundos and _mercado.quantidade_na_despensa() > 0,
      lambda c: [*c._trajeto("casa", "cozinha"), ("descricao", "Fazendo um lanchinho"),
                 *_pegar_na_geladeira(), ("ir_obj", "bancada"), ("agir", "bancada", "lanche"), ("carregar", "lanche"),
@@ -175,8 +188,17 @@ class Corpo:
         self.ocioso = 0.0
         self.passear = True          # anda pela sala quando não tem nada a fazer
         self.descricao = ""          # o que o corpo está fazendo agora (para o painel)
+        self.historia = None         # vida/historia.py: a planta pede água (o app preenche)
         self._habito = False
         self._mapa = None
+        self.chamado = None          # (descrição, passos, até quando): algo chamou a atenção dele
+        self.humor = 0               # o app atualiza (animado + disco tocando = dancinha)
+        self._espreguicar = False
+
+    def chamar_atencao(self, nome, passos, validade=180.0):
+        """Algo aconteceu (passarinho na janela, carta na porta): assim que estiver livre, ele vai ver.
+        passos(corpo) monta o roteiro; passada a validade (s), ele deixa para lá."""
+        self.chamado = (nome, passos, time.monotonic() + validade)
 
     @property
     def cozinha(self):
@@ -186,6 +208,12 @@ class Corpo:
     @property
     def ocupado(self):
         return bool(self.passos)
+
+    @property
+    def deitado(self):
+        """Na cama (a cama é um "assento" escondido: ele fica debaixo das cobertas)."""
+        return self.s.mode == "sleeping" or (
+            self.s.mode == "sitting" and getattr(self.s.sit_obj, "id", None) == "bed")
 
     def parar(self):
         self.passos, self.caminho, self.espera = [], [], 0.0
@@ -223,6 +251,7 @@ class Corpo:
     def iniciar_atividade(self, tipo, ao_chegar=None):
         """Monta e começa o roteiro de uma atividade do cérebro."""
         self.parar()
+        self._espreguicar = self.deitado                    # acabou de acordar: espreguiça antes de tudo
         self.levantar()
         self._largar_prato()
         self.descricao = "Indo " + NOMES_ATIVIDADE.get(tipo, tipo)
@@ -260,8 +289,11 @@ class Corpo:
         elif tipo == "descansar":
             passos += [("ir_obj", "armchair"), ("sentar", "armchair", "sit_down")]
 
-        elif tipo == "dormir":
-            passos += [("ir_obj", "bed"), ("agir", "bed", "sleep")]
+        elif tipo == "dormir":            # escreve o diário na escrivaninha, boceja e deita
+            passos += [("ir_obj", "desk_computer"), ("sentar", "desk_computer", "paint_up"),
+                       ("descricao", "Escrevendo no diário"), ("pausa", 5.0), ("levantar",),
+                       ("descricao", "Indo deitar"), ("ir_obj", "bed"), ("animar", "yawn", 1.6),
+                       ("agir", "bed", "sleep")]
 
         else:  # refletir e qualquer outra coisa
             if self.casa.objects["record_player"].state == "off":
@@ -417,6 +449,9 @@ class Corpo:
         if not self.passos:
             return self._passear(dt)
         self.ocioso = 0.0
+        if self._espreguicar and self.s.mode == "free":
+            self._espreguicar = False
+            self.passos.insert(0, ("animar", "stretch", 1.6))
 
         passo = self.passos[0]
         tipo = passo[0]
@@ -481,6 +516,9 @@ class Corpo:
         elif tipo == "aviso":
             self.passos.pop(0)
             self.w.say(passo[1])
+        elif tipo == "animar":                # gesto parado: bocejar, espreguiçar, dançar
+            self.passos.pop(0)
+            self.s.gesticular(passo[1], passo[2])
         elif tipo == "gesto":                 # vira e mexe as mãos (pegar a sacolinha, guardar as compras)
             self.passos.pop(0)
             self.s.facing = passo[1]
@@ -557,11 +595,22 @@ class Corpo:
                 self.ocioso = 0.0
                 self.passos = [("ir_obj", "bancada"), ("gesto", "up"), ("descricao", random.choice(MEXENDO))]
             return (0, 0)
+        if self.chamado and self.cena == "casa" and self.ocioso > 0.5:     # algo chamou a atenção: vai ver
+            nome, passos, ate = self.chamado
+            self.chamado = None
+            if time.monotonic() < ate:
+                self.ocioso = 0.0
+                self.descricao, self._habito = nome, True
+                self.passos = passos(self)
+                return (0, 0)
         no_mercado = self.cena == "mercado"
         if self.ocioso > (4.0 if no_mercado else 7.0):
             self.ocioso = 0.0
             habitos = {"mercado": HABITOS_MERCADO, "cozinha": HABITOS_COZINHA}.get(self.cena, HABITOS)
             opcoes = [h for h in habitos if h[1](self)]
+            urgente = [h for h in opcoes if h[0] == "Regando a planta"]     # planta com sede vem primeiro
+            if urgente and random.random() < 0.8:
+                opcoes = urgente
             if opcoes and random.random() < (0.7 if no_mercado else 0.55):
                 nome, _, passos = random.choice(opcoes)
                 self.descricao, self._habito = nome, True

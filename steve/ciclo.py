@@ -18,17 +18,20 @@ from .config import ARQUIVO_PESQUISAS
 from .necessidades import Necessidades
 from . import interior as _interior
 from . import mercado as _mercado
+from . import combinados as _combinados
 
 NECESSIDADES = Necessidades()
 
 __all__ = ["preparar", "decidir", "executar_decisao", "necessidades", "definir_relogio", "continuar_dormindo",
-           "conversar", "interior", "iniciativa"]
+           "conversar", "interior", "iniciativa", "registrar_acontecimento"]
 
 
 def conversar(mensagem, contexto="", conversa_recente=""):
     """A pessoa falou com o Steve: ele responde (e guarda a conversa na memória)."""
     _interior.atual().conversou()
-    return pensar(mensagem, contexto, conversa_recente).strip()
+    resposta = pensar(mensagem, contexto, conversa_recente).strip()
+    _combinados.analisar_em_segundo_plano(mensagem, resposta)    # promessas e o que ele aprendeu da pessoa
+    return resposta
 
 
 def interior():
@@ -66,6 +69,11 @@ def necessidades():
 
 def continuar_dormindo():
     return NECESSIDADES.continuar_dormindo()
+
+
+def registrar_acontecimento(texto):
+    """Algo aconteceu na casa (chuva, carta, passarinho): fica na memória para ele comentar depois."""
+    salvar_memoria("acontecimento", texto)
 
 
 def definir_relogio(funcao_hora):
@@ -158,4 +166,9 @@ def executar_decisao(decisao):
         saida["texto"] = (saida["texto"] + "\n\n" + texto).strip()
         saida["projeto_evento"] = texto
     saida["interior"] = _interior.atual().resumo()
+
+    combinado = _combinados.cumprir(tipo, decisao.get("consulta", ""), saida["texto"])
+    if combinado:                            # fez o que tinha prometido na conversa
+        saida["combinado"] = combinado
+        salvar_memoria("acao", f"Cumpri o que tinha combinado: {combinado}.")
     return saida

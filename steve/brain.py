@@ -9,6 +9,7 @@ from . import interior as _interior
 from . import mercado as _mercado
 from . import cozinha as _cozinha
 from . import pessoa as _pessoa
+from . import combinados as _combinados
 from .memory import (
     recuperar_memorias,
     salvar_memoria,
@@ -414,6 +415,7 @@ def pensar(mensagem, contexto="", conversa_recente=""):
     {memoria_relevante}
 
     Quem está conversando com você agora: {quem}.
+    {_combinados.sobre_pessoa()}
     Seu humor pode aparecer no jeito de falar, sem exagero.
     {("Conversa até aqui:" + chr(10) + conversa_recente) if conversa_recente else ""}
 
@@ -551,7 +553,13 @@ def decidir(contexto_mundo="", necessidades=None):
     bonus["ir_ao_mercado"] = bonus.get("ir_ao_mercado", 0) + _mercado.vontade(intencao, nec.valores["fome"])
     if _mercado.quer_cozinhar(intencao):               # tinha pensado em cozinhar algo
         bonus["cozinhar"] = bonus.get("cozinhar", 0) + 25
+    promessa = _combinados.pendente()
+    if promessa and promessa["acao"] in disponiveis:        # o que ele combinou na conversa vem primeiro
+        bonus[promessa["acao"]] = bonus.get(promessa["acao"], 0) + 40
     acoes_disponiveis = nec.acoes_possiveis(disponiveis, livros_pendentes=len(livros), bonus=bonus)
+    if promessa and promessa["acao"] in disponiveis and promessa["acao"] not in acoes_disponiveis:
+        acoes_disponiveis.append(promessa["acao"])
+    secao_combinado = _combinados.descrever_para_decisao(acoes_disponiveis)
     descricao_acoes = "\n    ".join("- " + DESCRICAO_ACOES[a] for a in acoes_disponiveis)
 
     saturados = nec.assuntos_saturados()
@@ -623,6 +631,7 @@ def decidir(contexto_mundo="", necessidades=None):
 
     O QUE VOCÊ TINHA EM MENTE FAZER (intenção mais recente):
     {intencao}
+    {secao_combinado}
     {secao_projeto}
 
 
@@ -686,6 +695,8 @@ def decidir(contexto_mundo="", necessidades=None):
         else:
             consulta = ""
 
+        if promessa and tipo == promessa["acao"] and not consulta.strip():
+            consulta = promessa["consulta"]           # vai cumprir o combinado: busca o que foi combinado
         if tipo == "pesquisar" and not consulta.strip():
             raise ValueError("Steve escolheu pesquisar sem uma pergunta.")
         if tipo == "revisitar_memoria" and not consulta.strip():
@@ -1031,6 +1042,7 @@ def puxar_assunto(motivo, ocorrido=""):
     {("O que acabou de acontecer:" + chr(10) + "    " + " ".join(ocorrido.split())[:1200]) if ocorrido else ""}
 
     Quem conversa com você de vez em quando: {quem}.
+    {_combinados.sobre_pessoa()}
     Você decidiu puxar essa conversa por conta própria, porque {motivo}.
 
     Fale com naturalidade, como quem chama um amigo: conte algo, mostre
