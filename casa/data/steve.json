@@ -117,6 +117,24 @@
    "frames": 4,
    "fps": 5,
    "loop": true
+  },
+  "yawn": {
+   "row": 17,
+   "frames": 6,
+   "fps": 4,
+   "loop": false
+  },
+  "stretch": {
+   "row": 18,
+   "frames": 6,
+   "fps": 4,
+   "loop": false
+  },
+  "dance": {
+   "row": 19,
+   "frames": 4,
+   "fps": 4,
+   "loop": true
   }
  },
  "sleep": {

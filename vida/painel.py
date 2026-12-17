@@ -587,6 +587,8 @@ class Painel:
 
     def _status(self, tela, x, y, larg, corpo_txt):
         u, f = self.u, self.f
+        if corpo_txt and corpo_txt.rstrip(".") == self.status.rstrip("."):   # não repetir a mesma frase
+            corpo_txt = ""
         if not self.ocupado and corpo_txt and self.tipo not in AINDA_FAZENDO:
             from .corpo import FAZENDO
             if corpo_txt == FAZENDO.get(self.tipo):       # a atividade já acabou: não repetir o que ele "está" fazendo
@@ -850,7 +852,10 @@ class Painel:
         texto_l = quebrar(limpar(sonho.get("sonho", "")), f_s, larg - int(32 * u))
         perg_l = [quebrar("• " + p, f_c, larg - int(32 * u)) for p in pergs]
         int_l = quebrar("→ " + sonho["intencao"], f(13, "semi"), larg - int(32 * u)) if sonho.get("intencao") else []
+        f_d = f(13, italico=True)
+        diario_l = quebrar(limpar(sonho["diario"]), f_d, larg - int(32 * u)) if sonho.get("diario") else []
         alt = (int(42 * u) + f_s.get_linesize() * len(texto_l) + int(10 * u)
+               + ((int(26 * u) + len(diario_l) * f_d.get_linesize() + int(6 * u)) if diario_l else 0)
                + ((int(26 * u) + sum(len(l) for l in perg_l) * f_c.get_linesize()) if pergs else 0)
                + ((int(26 * u) + len(int_l) * f(13, "semi").get_linesize()) if int_l else 0) + int(8 * u))
         r = caixa(tela, (x, y, larg, alt), tingir(cor, 0.07), raio=int(14 * u), borda=tingir(cor, 0.45))
@@ -863,6 +868,10 @@ class Painel:
             ui.texto(tela, f(11), meta, SUAVE, (r.right - int(14 * u), r.y + int(14 * u)), "topright")
         yy = self._paragrafos(tela, r.x + int(16 * u), r.y + int(40 * u), larg - int(32 * u), sonho.get("sonho", ""), f_s)
         yy += int(10 * u)
+        if diario_l:                                   # a página que ele escreveu antes de deitar
+            self._titulo(tela, "ANTES DE DORMIR, ESCREVEU NO DIÁRIO", (r.x + int(16 * u), yy)); yy += int(22 * u)
+            yy = self._paragrafos(tela, r.x + int(16 * u), yy, larg - int(32 * u), sonho["diario"], f_d, SUAVE)
+            yy += int(10 * u)
         if pergs:
             self._titulo(tela, "CURIOSIDADES QUE O SONHO DEIXOU", (r.x + int(16 * u), yy)); yy += int(22 * u)
             for p in pergs:

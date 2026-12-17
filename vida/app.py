@@ -27,6 +27,8 @@ from steve.pessoa import ler_preferencias, salvar_preferencia
 from .boas_vindas import perguntar_nome
 from . import acervo
 from .corpo import Corpo
+from .historia import Historia
+from .acontecimentos import Acontecimentos
 from .mente import Mente
 from .menu import Menu
 from .painel import ABAS, Painel, LARGURA as LARGURA_PAINEL, aplicar_tema
@@ -51,7 +53,7 @@ def nivel_despensa():
     return "vazia" if n <= 0 else "pouca" if n <= 4 else "cheia"
 
 
-def percepcao(mundos, onde=lambda: "casa"):
+def percepcao(mundos, onde=lambda: "casa", historia=None, acasos=None):
     """Descreve o mundo para o cérebro levar em conta ao decidir (e ao conversar)."""
     world = mundos["casa"]
     cozinha = mundos.get("cozinha")
@@ -61,6 +63,7 @@ def percepcao(mundos, onde=lambda: "casa"):
             return (
                 "O QUE ESTÁ ACONTECENDO AGORA:\n"
                 f"    São {world.clock_text()} e lá fora é {world.sky_kind()}.\n"
+                + (f"    {acasos.descrever()}\n" if acasos else "") +
                 "    Você saiu de casa e está no mercadinho do bairro, com uma sacolinha de compras. "
                 f"A {mercado.CAIXA}, uma capivara simpática de avental verde, trabalha no caixa."
             )
@@ -69,6 +72,7 @@ def percepcao(mundos, onde=lambda: "casa"):
             return (
                 "O QUE ESTÁ ACONTECENDO AGORA:\n"
                 f"    São {world.clock_text()} e lá fora é {world.sky_kind()}.\n"
+                + (f"    {acasos.descrever()}\n" if acasos else "") +
                 "    Você está na cozinha da sua casa: piso de lajotas, azulejos com florzinhas azuis, uma bancada "
                 "com pia e fogão embaixo da janela, a geladeira, o armário da despensa, panelas penduradas na parede "
                 "e a mesa de jantar com toalha xadrez e duas cadeiras. Uma passagem leva de volta para a sala.\n"
@@ -85,6 +89,7 @@ def percepcao(mundos, onde=lambda: "casa"):
         return (
             "O QUE ESTÁ ACONTECENDO AGORA:\n"
             f"    São {world.clock_text()} e lá fora é {world.sky_kind()}.\n"
+            + (f"    {acasos.descrever()}\n" if acasos else "") +
             "    Você está na sua casa: uma mesa com computador e uma caneca de café, "
             "uma estante de livros, uma cama, uma poltrona, um cavalete de pintura, um toca-discos, "
             "um aquário com peixinhos, uma planta, duas janelas com cortinas, um tapete e luminárias. "
@@ -92,6 +97,7 @@ def percepcao(mundos, onde=lambda: "casa"):
             f"    Na despensa: {mercado.descrever_despensa()}.\n"
             f"    A luz do teto está {luz}, o computador está {pc}, o toca-discos está {musica}, "
             f"as cortinas estão {cortinas} e a tela do cavalete está {tela}.{fogao}\n"
+            + (f"    {historia.descrever()}\n" if historia and historia.descrever() else "") +
             "    Leve em conta a hora do dia, como qualquer ser que vive em uma casa."
         )
     return descrever
@@ -126,6 +132,9 @@ def main(demo=False, intervalo=20.0, tempo_rapido=False):
         m.hour = world.hour
     mundos["cozinha"].objects["despensa"].state = nivel_despensa()
     corpo = Corpo(world, steve, mundos)
+    historia = Historia(world)              # planta, livros lidos e telas pintadas
+    corpo.historia = historia
+    acasos = Acontecimentos(mundos, corpo, historia, getattr(cerebro, "registrar_acontecimento", None))
     transicao = {}                     # {"t", "destino", "trocou", "escurecer", "escuro"} enquanto troca de cenário
     espiar = {"cena": None}            # cenário que você está olhando sem o Steve (None = acompanha ele)
 
@@ -158,13 +167,13 @@ def main(demo=False, intervalo=20.0, tempo_rapido=False):
     ler_interior = getattr(cerebro, "interior", None)          # humor, projeto, gostos
     proxima_leitura = 0.0
     onde = lambda: corpo.cena
-    mente = Mente(cerebro, percepcao(mundos, onde), intervalo=intervalo)
+    mente = Mente(cerebro, percepcao(mundos, onde, historia, acasos), intervalo=intervalo)
     # na primeira vez, a mente só acorda depois de saber o nome (o primeiro "oi" já sai certo)
     pedir_nome = primeira_vez = not pessoa.ja_respondeu()
     if not primeira_vez:
         mente.start()
     debug = False
-    perceber = percepcao(mundos, onde)
+    perceber = percepcao(mundos, onde, historia, acasos)
 
     def sair():
         mente.encerrar.set()
@@ -278,6 +287,7 @@ def main(demo=False, intervalo=20.0, tempo_rapido=False):
             proxima_leitura = 1.0
             try:
                 mundos["cozinha"].objects["despensa"].state = nivel_despensa()   # os potes no armário
+                historia.atualizar()
                 if ler_necessidades:
                     painel.necessidades = ler_necessidades()
                     if ler_interior:
@@ -295,9 +305,11 @@ def main(demo=False, intervalo=20.0, tempo_rapido=False):
 
         for m in mundos.values():       # o relógio anda igual em todos os lugares
             m.update(dt, hour_speed=HORA_RAPIDA if tempo_rapido else HORA_REAL)
+        acasos.update(dt)               # clima, passarinho, carta, queda de luz
         atual = corpo.w
         # o humor aparece no corpo: para baixo ele anda devagar, animado anda mais solto
         humor = painel.humor()
+        corpo.humor = humor
         steve.speed = velocidade_normal * (0.75 if humor <= -20 else 1.2 if humor >= 25 else 1.0)
         steve.update(dt, corpo.update(dt))
         atual.events.clear()

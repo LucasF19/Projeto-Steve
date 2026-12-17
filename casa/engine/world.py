@@ -71,6 +71,9 @@ class World:
         self._merge_extras(data_dir, od)
         self.objects = {o['id']: ObjectState(o) for o in od['objects']}
         self.effects = []         # efeitos visuais curtos (corações, gotas...) {anim, x, y, t}
+        self.desenhos_extra = {}  # {id do objeto: f(canvas, obj, assets, steve)} desenhado logo depois do objeto
+        self.clima = 'sol'        # 'sol', 'nublado' ou 'chuva' (quem decide é vida/acontecimentos.py)
+        self.sem_energia = False  # queda de energia: as luzes elétricas não acendem
         self.hour = self.scene.get('start_hour', 12.0)
         self.handlers = {}
         self.messages = []        # log de eventos/handlers (a UI pode exibir): só as 20 últimas
@@ -80,10 +83,11 @@ class World:
         self.t = 0.0              # tempo total (s), usado pelas animações de cenário
         self.register_default_handlers()
 
-    EXTRAS = ('objects_extra.json', 'objects_cozinha.json')
+    EXTRAS = ('objects_extra.json', 'objects_cozinha.json', 'objects_historia.json')
 
     def _merge_extras(self, data_dir, od):
-        """objects_extra.json (tools/build_extras.py) e objects_cozinha.json (tools/build_cozinha.py):
+        """objects_extra.json (tools/build_extras.py), objects_cozinha.json (tools/build_cozinha.py) e
+        objects_historia.json (tools/build_historia.py):
         móveis/luzes/sombras adicionados depois da cena base, sem precisar refazê-la. Mesclados nessa ordem."""
         for nome in self.EXTRAS:
             p = os.path.join(data_dir, nome)
@@ -149,8 +153,14 @@ class World:
         for (h0, c0), (h1, c1) in zip(kf, kf[1:]):
             if h0 <= h <= h1:
                 t = 0 if h1 == h0 else (h - h0) / (h1 - h0)
-                return tuple(int(_lerp(c0[i], c1[i], t)) for i in range(3))
-        return tuple(kf[0][1])
+                return self._com_clima(tuple(int(_lerp(c0[i], c1[i], t)) for i in range(3)))
+        return self._com_clima(tuple(kf[0][1]))
+
+    ESCURECE_CLIMA = {'sol': 1.0, 'nublado': 0.9, 'chuva': 0.78}
+
+    def _com_clima(self, cor):
+        k = self.ESCURECE_CLIMA.get(self.clima, 1.0)
+        return tuple(int(c * k) for c in cor)
 
     def sky_blend(self):
         """(céu_A, céu_B, t): desenhe A com (1-t) e B com t (crossfade)."""
@@ -271,6 +281,8 @@ class World:
     def active_lights(self):
         """Lista de (luz, intensidade 0..1) ativas agora (por estado do objeto)."""
         out = []
+        if self.sem_energia:                  # sem luz elétrica: fica só o que vem de fora
+            return out
         for l in self.lights['lights']:
             eb = l.get('enabled_by')
             if eb is None or self.objects[eb['object']].state in eb['states']:
@@ -284,6 +296,7 @@ class World:
         for bm in self.lights['beams']:
             blk = self.beam_blockers.get(bm['id'])
             k = blk.get('factor', 0.0) if blk and self.objects[blk['object']].state in blk['states'] else 1.0
+            k *= {'nublado': 0.45, 'chuva': 0.15}.get(self.clima, 1.0)     # o sol some atrás das nuvens
             for kind, w in ((a, 1 - t), (b, t)):
                 if w > 0.01 and k > 0:
                     out.append((bm, bm['sprites'][kind], w * self.beam_intensity(kind) * k))
@@ -380,6 +393,14 @@ class Steve:
             return res
         self._play_steve_anim(res.get('steve_anim'))
         return res
+
+    def gesticular(self, nome, duracao):
+        """Um gesto parado no lugar (bocejar, espreguiçar, dançar), de frente para quem olha."""
+        if self.mode != 'free' or nome not in self.w.steve_cfg['animations']:
+            return
+        self.facing = 'down'
+        self.mode = 'interacting'; self._set(nome)
+        self._after = (duracao, lambda: setattr(self, 'mode', 'free'))
 
     def _play_steve_anim(self, sa):
         if not sa:

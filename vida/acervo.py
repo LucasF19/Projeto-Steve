@@ -164,13 +164,14 @@ NOMES_MEMORIA = {"pesquisa": "Pesquisa", "decisao": "Decisão", "curiosidade": "
                  "sonho": "Sonho", "intencao": "Intenção", "reflexao": "Reflexão", "descanso": "Descanso",
                  "criacao": "Criação", "musica": "Música", "livro": "Livro", "diario": "Diário",
                  "gosto": "Gosto", "opiniao": "Opinião", "projeto": "Projeto", "conquista": "Conquista",
-                 "usuario": "Você", "mercado": "Mercado", "receita": "Receita"}
+                 "usuario": "Você", "mercado": "Mercado", "receita": "Receita",
+                 "acontecimento": "Acontecimento"}
 
 
 # Grupos dos filtros da aba Memórias: (chave, nome, tipos). "conversa" é calculado (ver _ler_memorias).
 GRUPOS_MEMORIA = [
     ("tudo", "Tudo", None),
-    ("diario", "Diário", {"diario", "conquista", "projeto", "mercado"}),
+    ("diario", "Diário", {"diario", "conquista", "projeto", "mercado", "acontecimento"}),
     ("ideias", "Ideias", {"steve", "reflexao", "descanso", "intencao", "gosto", "opiniao", "curiosidade"}),
     ("aprendeu", "Aprendeu", {"pesquisa", "pesquisa_vazia", "leitura", "livro"}),
     ("criou", "Criou", {"criacao", "acao", "musica", "receita"}),
@@ -249,14 +250,17 @@ def _ler_sonhos():
                (SELECT c.conteudo FROM memorias c WHERE c.id > s.id AND c.id <= s.id + 2
                   AND c.tipo = 'curiosidade' AND c.conteudo LIKE '%depois de um sonho%' LIMIT 1),
                (SELECT i.conteudo FROM memorias i WHERE i.id > s.id AND i.id <= s.id + 2
-                  AND i.tipo = 'intencao' LIMIT 1)
+                  AND i.tipo = 'intencao' LIMIT 1),
+               (SELECT d.conteudo FROM memorias d WHERE d.id < s.id AND d.id >= s.id - 4
+                  AND d.tipo = 'diario' ORDER BY d.id DESC LIMIT 1)
         FROM memorias s WHERE s.tipo = 'sonho' ORDER BY s.id DESC LIMIT 30""")
     out = []
-    for conteudo, data, curios, intencao in linhas:
+    for conteudo, data, curios, intencao, diario in linhas:
         texto, _, sentimento = str(conteudo or "").partition("Sentimento ao acordar:")
         perguntas = [l.strip("- ").strip() for l in str(curios or "").splitlines() if l.strip().startswith("-")]
         out.append({"sonho": texto.strip(), "sentimento": sentimento.strip(), "curiosidades": perguntas,
-                    "intencao": (intencao or "").strip(), "data": _data_banco(data)})
+                    "intencao": (intencao or "").strip(), "diario": (diario or "").strip(),
+                    "data": _data_banco(data)})
     return out
 
 

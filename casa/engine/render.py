@@ -64,7 +64,25 @@ def draw_sky(canvas, world, A):
             idx = an['frames'][int(world.t * an['fps']) % len(an['frames'])]
             layer.blit(A.frame(an['sheet'], idx, an['frame_size']), (vx, 0))
             layer.set_alpha(int(255 * wt)); surf.blit(layer, (0, 0))
+        clima = getattr(world, 'clima', 'sol')
+        if clima != 'sol':                       # céu fechado: um véu cinza por cima
+            veu = pygame.Surface((w, h)).convert(); veu.fill((92, 98, 116))
+            veu.set_alpha(150 if clima == 'chuva' else 95); surf.blit(veu, (0, 0))
+        if clima == 'chuva':
+            draw_chuva(surf, world, x)
         canvas.blit(surf, (x, y))
+
+
+def draw_chuva(surf, world, semente):
+    """Pingos de chuva caindo na diagonal, vistos pela janela."""
+    w, h = surf.get_size()
+    cor = (175, 190, 215)
+    for i in range(int(w * h / 28)):
+        r = ((semente + 7) * 131 + i * 977) % 1000 / 1000.0
+        x0 = (i * 53 + semente * 7) % (w + 10) - 5
+        y = (r * h + world.t * (70 + r * 30)) % (h + 6) - 3
+        x = (x0 - (world.t * 18 + r * 5)) % (w + 10) - 5
+        pygame.draw.line(surf, cor, (int(x), int(y)), (int(x) - 1, int(y) + 3))
 
 
 def draw_steve(canvas, world, steve, A):
@@ -156,6 +174,9 @@ def draw_scene(canvas, world, steve, A, debug=False):
         if kind == 'obj':
             sheet, idx, fs = world.frame_for(o)
             canvas.blit(A.frame(sheet, idx, fs), o.pos)
+            extra = world.desenhos_extra.get(o.id)       # o jogo pode pintar algo por cima (ex.: o quadro do cavalete)
+            if extra:
+                extra(canvas, o, A, steve)
             clk = o.data.get('clock')
             if clk:
                 cx, cy = o.pos[0] + clk['center']['x'], o.pos[1] + clk['center']['y']

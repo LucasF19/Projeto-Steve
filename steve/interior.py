@@ -331,6 +331,9 @@ class Interior:
             desde = self.atividades_desde_fala
         if abertura:                               # o programa acabou de abrir
             return f"{pessoa.como_chamar()} acabou de chegar para te ver" if silencio_h >= 1 else None
+        if saida and saida.get("combinado"):       # cumpriu uma promessa: quer contar, sem esperar
+            return (f"você fez o que tinha combinado com {pessoa.como_chamar()} ({saida['combinado']}) "
+                    "e quer contar como foi, lembrando que foi ideia da conversa de vocês")
         if not saida or saida.get("tipo") == "dormir" or desde < 3:
             return None
         tipo, texto = saida.get("tipo"), saida.get("texto") or ""

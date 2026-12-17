@@ -625,6 +625,8 @@ STEVE_ROWS = [
     ('interact_down', 3, 6, False), ('interact_up', 3, 6, False), ('interact_left', 3, 6, False), ('interact_right', 3, 6, False),
     ('sit_up', 2, 2, True), ('use_computer', 4, 6, True),
     ('sit_down', 2, 1.5, True), ('read_down', 2, 1, True), ('paint_up', 4, 5, True),
+    # gestos (vida/corpo.py): bocejar antes de dormir, espreguiçar ao acordar, dançar com o disco
+    ('yawn', 6, 4, False), ('stretch', 6, 4, False), ('dance', 4, 4, True),
 ]
 
 # Pato desenhado à mão: células 32x32, 6 colunas; pares de linhas (andar, parado)
@@ -671,7 +673,44 @@ def pato_brush(im, k):
     return im
 
 
+def pato_bico(im, abertura):
+    """Bico aberto (bocejo): 1 = entreaberto, 2 = bem aberto. O bico de baixo desce."""
+    im = im.copy(); d = ImageDraw.Draw(im)
+    boca, bico, bico_s = C('7a3b4d'), C('f7ab3c'), C('dd8429')
+    if abertura == 1:
+        d.line([15, 12, 17, 12], fill=boca)
+        d.line([15, 13, 17, 13], fill=bico_s)
+    else:
+        d.line([14, 12, 18, 12], fill=boca); d.line([15, 13, 17, 13], fill=boca)
+        d.line([14, 14, 18, 14], fill=bico); d.line([15, 15, 17, 15], fill=bico_s)
+    return im
+
+
+def pato_asas(im, altura):
+    """Asinhas levantadas dos lados (espreguiçar): altura 1 = na metade, 2 = lá em cima."""
+    im = im.copy(); d = ImageDraw.Draw(im)
+    branco, sombra, contorno = C('fffef6'), C('e4e1d6'), C('2d2a3e')
+    for lado in (-1, 1):
+        ombro = (16 + lado * 7, 16)
+        ponta = (16 + lado * (10 if altura == 1 else 9), 12 if altura == 1 else 6)
+        meio = ((ombro[0] + ponta[0]) // 2 + lado, (ombro[1] + ponta[1]) // 2)
+        d.line([ombro, meio, ponta], fill=contorno, width=3)
+        d.line([ombro, meio, ponta], fill=branco, width=1)
+        d.point(ponta, fill=sombra)
+    return im
+
+
 def steve_frames(name):
+    if name == 'yawn':
+        f = pato_cell(0, PATO_DIR_ROW['down'] + 1)
+        return [f, pato_bico(f, 1), pato_bico(pato_bob(f, -1), 2), pato_bico(pato_bob(f, -1), 2), pato_bico(f, 1), f]
+    if name == 'stretch':
+        f = pato_cell(0, PATO_DIR_ROW['down'] + 1)
+        alto = pato_bob(f, -1)
+        return [f, pato_asas(f, 1), pato_asas(alto, 2), pato_bico(pato_asas(alto, 2), 1), pato_asas(f, 1), f]
+    if name == 'dance':
+        e, d_ = pato_cell(0, PATO_DIR_ROW['left'] + 1), pato_cell(0, PATO_DIR_ROW['right'] + 1)
+        return [e, pato_bob(e, -2), d_, pato_bob(d_, -2)]
     if name == 'sit_down':
         f = pato_bob(pato_cell(0, PATO_DIR_ROW['down'] + 1), 3); return [f, pato_bob(f)]
     if name == 'read_down':
